@@ -37,6 +37,7 @@
   </table>
   {% endif %}
   <img class="wide" src="{{ url_for('static', filename=result.trace_image) }}" alt="ECG trace">
+  <p><a class="btn" href="{{ url_for('ecg_report') }}">Generate report</a></p>
 </section>
 {% endif %}
 {% endblock %}

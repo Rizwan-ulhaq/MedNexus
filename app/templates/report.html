@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ report_title }} — MedNexus{% endblock %}
+{% block content %}
+<section class="card report">
+  <p class="report-brand">MedNexus</p>
+  <h1>{{ report_title }}</h1>
+  <table class="report-meta">
+    <tbody>
+      <tr><th>Generated</th><td>{{ generated_at }}</td></tr>
+      <tr><th>Clinician</th><td>{{ user.display_name }} ({{ user.role }})</td></tr>
+      <tr><th>Modality</th><td>{{ modality }}</td></tr>
+      {% if detail %}<tr><th>Reference</th><td>{{ detail }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+  <p class="verdict">Model assessment: <strong>{{ result.predicted_class }}</strong>
+     &nbsp;·&nbsp; Confidence: <strong>{{ '%.1f'|format(result.confidence * 100) }}%</strong></p>
+  <p>Uncertainty (predictive entropy): {{ '%.3f'|format(result.uncertainty_entropy) }}.</p>
+  <h3>Class probabilities</h3>
+  <table>
+    <thead><tr><th>Category</th><th>Probability</th></tr></thead>
+    <tbody>
+    {% for name, prob in result.probabilities.items() %}
+      <tr><td>{{ name }}</td><td>{{ '%.3f'|format(prob) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if input_figure %}
+  <div class="imgrow">
+    <figure><img src="{{ input_figure }}" alt="Input image">
+      <figcaption>Input</figcaption></figure>
+    <figure><img src="{{ figure }}" alt="{{ figure_label }}">
+      <figcaption>{{ figure_label }}</figcaption></figure>
+  </div>
+  {% else %}
+  <img class="wide" src="{{ figure }}" alt="{{ figure_label }}">
+  {% endif %}
+  <p class="report-closing">MedNexus — clinical decision support. Model outputs support clinician judgement; they do not replace it.</p>
+  <p class="no-print"><button type="button" class="btn" onclick="window.print()">Print / Save as PDF</button></p>
+</section>
+{% endblock %}

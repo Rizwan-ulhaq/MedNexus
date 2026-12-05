@@ -9,6 +9,19 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 });
 
+// Chat thread auto-refresh: on a chat thread page only, reload every
+// 15 seconds so new messages appear without a manual reload. A reload is
+// skipped while the user has text in the message box, so typing is never
+// lost mid-message.
+document.addEventListener("DOMContentLoaded", function () {
+  if (!document.querySelector("[data-chat-thread]")) { return; }
+  setInterval(function () {
+    var box = document.getElementById("chat-body");
+    if (box && box.value.trim() !== "") { return; }
+    window.location.reload();
+  }, 15000);
+});
+
 // Show/hide password toggle on the sign-in form. The icon swap is driven by
 // the aria-pressed state in the stylesheet; this only flips the input type
 // and keeps the accessible label in sync.

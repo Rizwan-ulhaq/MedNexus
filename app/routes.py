@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime
 
 from flask import (current_app, flash, redirect, render_template, request,
                    send_from_directory, session, url_for)
@@ -25,9 +26,21 @@ UPLOAD_TASKS = {key: IMAGING_TASKS[key] for key in ("xray", "ct", "mri")}
 def register_routes(app) -> None:
     db_path = app.config["DB_PATH"]
 
+    def unread_message_count(user_id: int) -> int:
+        conn = connect(db_path)
+        try:
+            return conn.execute(
+                "SELECT COUNT(*) FROM messages"
+                " WHERE recipient_id = ? AND read_at IS NULL",
+                (user_id,)).fetchone()[0]
+        finally:
+            conn.close()
+
     @app.context_processor
     def inject_user():
-        return {"user": current_user()}
+        user = current_user()
+        unread = unread_message_count(user["id"]) if user else 0
+        return {"user": user, "unread_messages": unread}
 
     @app.route("/")
     def index():
@@ -210,6 +223,17 @@ def register_routes(app) -> None:
                                         name=result.pop("input_file"))
         result["overlay_image"] = url_for("imaging_upload_figure",
                                           name=result.pop("overlay_file"))
+        # Persist the outcome so a formatted report can be generated for it.
+        session["last_upload_result"] = {
+            "task": task,
+            "task_label": IMAGING_TASKS[task],
+            "predicted_class": result["predicted_class"],
+            "confidence": result["confidence"],
+            "uncertainty_entropy": result["uncertainty_entropy"],
+            "probabilities": result["probabilities"],
+            "input_image": result["input_image"],
+            "overlay_image": result["overlay_image"],
+        }
         builtin = inference.imaging_analysis(task, 0)
         return render_template("imaging.html", result=builtin, task=task,
                                task_label=IMAGING_TASKS[task], tasks=IMAGING_TASKS,
@@ -220,3 +244,128 @@ def register_routes(app) -> None:
     def imaging_upload_figure(name):
         directory = os.path.join(current_app.instance_path, "generated")
         return send_from_directory(directory, name)
+
+    @app.route("/chat")
+    @login_required
+    def chat():
+        me = current_user()
+        conn = connect(db_path)
+        try:
+            others = conn.execute(
+                "SELECT * FROM users WHERE id != ? ORDER BY display_name",
+                (me["id"],)).fetchall()
+            conversations = []
+            for other in others:
+                last = conn.execute(
+                    "SELECT * FROM messages"
+                    " WHERE (sender_id = ? AND recipient_id = ?)"
+                    " OR (sender_id = ? AND recipient_id = ?)"
+                    " ORDER BY id DESC LIMIT 1",
+                    (me["id"], other["id"], other["id"], me["id"])).fetchone()
+                unread = conn.execute(
+                    "SELECT COUNT(*) FROM messages"
+                    " WHERE sender_id = ? AND recipient_id = ?"
+                    " AND read_at IS NULL",
+                    (other["id"], me["id"])).fetchone()[0]
+                conversations.append(
+                    {"user": other, "last": last, "unread": unread})
+        finally:
+            conn.close()
+        return render_template("chat.html", conversations=conversations)
+
+    @app.route("/chat/<int:user_id>", methods=["GET", "POST"])
+    @login_required
+    def chat_thread(user_id):
+        me = current_user()
+        conn = connect(db_path)
+        try:
+            other = conn.execute("SELECT * FROM users WHERE id = ?",
+                                 (user_id,)).fetchone()
+            if other is None or other["id"] == me["id"]:
+                flash("That conversation is not available.", "warning")
+                return redirect(url_for("chat"))
+            if request.method == "POST":
+                body = request.form.get("body", "").strip()
+                if not body:
+                    flash("Please write a message before sending.", "warning")
+                    return redirect(url_for("chat_thread", user_id=user_id))
+                conn.execute(
+                    "INSERT INTO messages (sender_id, recipient_id, body)"
+                    " VALUES (?, ?, ?)",
+                    (me["id"], user_id, body))
+                conn.commit()
+                return redirect(url_for("chat_thread", user_id=user_id))
+            conn.execute(
+                "UPDATE messages SET read_at = datetime('now')"
+                " WHERE sender_id = ? AND recipient_id = ?"
+                " AND read_at IS NULL",
+                (user_id, me["id"]))
+            conn.commit()
+            thread = conn.execute(
+                "SELECT m.*, u.display_name AS sender_name FROM messages m"
+                " JOIN users u ON u.id = m.sender_id"
+                " WHERE (m.sender_id = ? AND m.recipient_id = ?)"
+                " OR (m.sender_id = ? AND m.recipient_id = ?)"
+                " ORDER BY m.id",
+                (me["id"], user_id, user_id, me["id"])).fetchall()
+        finally:
+            conn.close()
+        return render_template("chat_thread.html", other=other,
+                               thread=thread, me=me)
+
+    @app.route("/analysis/ecg/report")
+    @role_required("admin", "doctor")
+    def ecg_report():
+        result = inference.ecg_analysis()
+        if result is None:
+            flash("The trained ECG model artifacts are not available yet.",
+                  "warning")
+            return redirect(url_for("ecg_analysis"))
+        return render_template(
+            "report.html", report_title="ECG analysis report",
+            generated_at=datetime.now().strftime("%d %B %Y, %H:%M"),
+            modality="ECG", result=result,
+            figure=url_for("static", filename=result["trace_image"]),
+            figure_label="12-lead ECG trace",
+            detail=f"Record {result['record_id']} · Recorded category: "
+                   f"{result['true_class']}")
+
+    @app.route("/analysis/imaging/report")
+    @role_required("admin", "doctor")
+    def imaging_report():
+        task = request.args.get("task", "xray")
+        if task not in IMAGING_TASKS:
+            task = "xray"
+        index = request.args.get("index", default=0, type=int)
+        result = inference.imaging_analysis(task, index)
+        if result is None:
+            flash("The trained imaging model for this task is not available"
+                  " yet.", "warning")
+            return redirect(url_for("imaging_analysis", task=task))
+        return render_template(
+            "report.html",
+            report_title=f"Imaging analysis report — {IMAGING_TASKS[task]}",
+            generated_at=datetime.now().strftime("%d %B %Y, %H:%M"),
+            modality=IMAGING_TASKS[task], result=result,
+            figure=url_for("static", filename=result["overlay_image"]),
+            figure_label="Grad-CAM++ overlay",
+            input_figure=url_for("static", filename=result["input_image"]),
+            detail=f"Held-out example {result['index'] + 1} of "
+                   f"{result['n_test']} · Recorded category: "
+                   f"{result['true_class']}")
+
+    @app.route("/analysis/imaging/report/upload")
+    @role_required("admin", "doctor")
+    def imaging_upload_report():
+        stored = session.get("last_upload_result")
+        if not stored:
+            flash("No uploaded image has been analysed in this session yet.",
+                  "warning")
+            return redirect(url_for("imaging_analysis"))
+        return render_template(
+            "report.html",
+            report_title=f"Imaging analysis report — {stored['task_label']}",
+            generated_at=datetime.now().strftime("%d %B %Y, %H:%M"),
+            modality=stored["task_label"], result=stored,
+            figure=stored["overlay_image"], figure_label="Grad-CAM++ overlay",
+            input_figure=stored["input_image"], detail="Uploaded image")

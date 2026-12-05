@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Chat — MedNexus{% endblock %}
+{% block content %}
+<h1>Chat</h1>
+<section class="card">
+  <table>
+    <thead><tr><th>Colleague</th><th>Role</th><th>Last message</th><th></th></tr></thead>
+    <tbody>
+    {% for c in conversations %}
+      <tr>
+        <td><a href="{{ url_for('chat_thread', user_id=c.user.id) }}">{{ c.user.display_name }}</a></td>
+        <td>{{ c.user.role }}</td>
+        <td>
+          {% if c.last %}
+          {{ c.last.body|truncate(60) }} <span class="muted">· {{ c.last.created_at }}</span>
+          {% else %}
+          <span class="muted">No messages yet</span>
+          {% endif %}
+        </td>
+        <td>{% if c.unread %}<span class="badge">{{ c.unread }} unread</span>{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4">No colleagues available.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

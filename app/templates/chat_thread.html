@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Chat with {{ other.display_name }} — MedNexus{% endblock %}
+{% block content %}
+<h1>Chat with {{ other.display_name }} <span class="muted">({{ other.role }})</span></h1>
+<p><a href="{{ url_for('chat') }}">Back to conversations</a></p>
+<section class="card" id="chat-thread" data-chat-thread>
+  <div class="messages">
+    {% for m in thread %}
+    <div class="message {{ 'mine' if m.sender_id == me.id else 'theirs' }}">
+      <p class="message-body">{{ m.body }}</p>
+      <p class="message-meta">{{ m.sender_name }} · {{ m.created_at }}</p>
+    </div>
+    {% else %}
+    <p class="muted">No messages yet. Start the conversation below.</p>
+    {% endfor %}
+  </div>
+  <form method="post" action="{{ url_for('chat_thread', user_id=other.id) }}" class="form">
+    <label>Message
+      <input type="text" name="body" id="chat-body" autocomplete="off"
+             placeholder="Write a message to {{ other.display_name }}">
+    </label>
+    <button type="submit" class="btn">Send</button>
+  </form>
+</section>
+{% endblock %}

@@ -15,6 +15,7 @@
       <a href="{{ url_for('patients') }}">Patients</a>
       <a href="{{ url_for('doctors') }}">Doctors</a>
       <a href="{{ url_for('appointments') }}">Appointments</a>
+      <a href="{{ url_for('chat') }}">Chat{% if unread_messages %} <span class="badge">{{ unread_messages }}</span>{% endif %}</a>
       {% if user.role in ('admin', 'doctor') %}
       <a href="{{ url_for('ecg_analysis') }}">ECG Analysis</a>
       <a href="{{ url_for('imaging_analysis') }}">Imaging Analysis</a>
