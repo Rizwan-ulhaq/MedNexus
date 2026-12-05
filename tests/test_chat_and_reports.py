@@ -151,13 +151,78 @@ def test_imaging_report_for_admin(env):
     assert CLOSING_LINE in resp.data
 
 
-def test_reports_refused_for_reception(env):
+def test_reports_allowed_for_reception(env):
     client, _ = env
     login(client, "ahmad", "ahmad123")
+    resp = client.get("/analysis/ecg/report")
+    assert resp.status_code == 200
+    expected = inference.ecg_analysis()
+    assert expected["predicted_class"].encode() in resp.data
+    assert b"ECG analysis report" in resp.data
+    assert b"Ahmad (reception)" in resp.data
+    assert CLOSING_LINE in resp.data
+    resp = client.get("/analysis/imaging/report?task=xray&index=0")
+    assert resp.status_code == 200
+    expected = inference.imaging_analysis("xray", 0)
+    assert expected["predicted_class"].encode() in resp.data
+    assert b"Imaging analysis report" in resp.data
+    assert CLOSING_LINE in resp.data
+    # The upload report passes the role check for reception too; with no
+    # upload in this session it redirects to the imaging page instead of
+    # being refused back to the dashboard.
+    resp = client.get("/analysis/imaging/report/upload")
+    assert resp.status_code in (301, 302)
+    assert "/analysis/imaging" in resp.headers["Location"]
+    assert "/dashboard" not in resp.headers["Location"]
+
+
+def test_reception_still_refused_analysis_pages(env):
+    client, _ = env
+    login(client, "ahmad", "ahmad123")
+    for path in ("/analysis/ecg", "/analysis/imaging"):
+        resp = client.get(path, follow_redirects=True)
+        assert b"does not have access" in resp.data, path
+
+
+def test_dashboard_reports_section_for_staff_roles(env):
+    client, _ = env
+    for username, password in (("ahmad", "ahmad123"), ("rizwan", "rizwan123"),
+                               ("khan", "khan123")):
+        login(client, username, password)
+        resp = client.get("/dashboard")
+        assert resp.status_code == 200
+        assert b"Reports" in resp.data
+        assert b"/analysis/ecg/report" in resp.data
+        assert b"/analysis/imaging/report?task=xray" in resp.data
+        assert b"/analysis/imaging/report?task=ct" in resp.data
+        assert b"/analysis/imaging/report?task=mri" in resp.data
+        assert b"/analysis/imaging/report?task=mra" in resp.data
+        # The upload report depends on the visitor's own upload session and
+        # is not linked from the dashboard.
+        assert b"/analysis/imaging/report/upload" not in resp.data
+        client.get("/logout")
+
+
+def register_patient(client):
+    return client.post("/register", data={
+        "name": "Musa", "age": "30", "sex": "M",
+        "contact": "musa@mednexus.local", "username": "MusaP",
+        "password": "musa-pass-123",
+    }, follow_redirects=True)
+
+
+def test_reports_refused_for_patient(env):
+    client, _ = env
+    register_patient(client)
     for path in ("/analysis/ecg/report", "/analysis/imaging/report",
                  "/analysis/imaging/report/upload"):
         resp = client.get(path, follow_redirects=True)
         assert b"does not have access" in resp.data, path
+    resp = client.get("/dashboard")
+    assert resp.status_code == 200
+    assert b"Reports" not in resp.data
+    assert b"/analysis/ecg/report" not in resp.data
+    assert b"/analysis/imaging/report" not in resp.data
 
 
 def test_upload_report_after_upload(env):

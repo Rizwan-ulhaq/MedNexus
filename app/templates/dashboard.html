@@ -22,6 +22,18 @@
     </tbody>
   </table>
 </section>
+{% if user.role in ('admin', 'doctor', 'reception') %}
+<section class="card">
+  <h2>Reports</h2>
+  <p>Formatted reports for the stored ECG record and for each imaging task,
+     ready to review, print or save as a PDF.</p>
+  <p><a class="btn" href="{{ url_for('ecg_report') }}">ECG report</a>
+     <a class="btn" href="{{ url_for('imaging_report', task='xray', index=0) }}">Chest X-ray report</a>
+     <a class="btn" href="{{ url_for('imaging_report', task='ct', index=0) }}">Abdominal CT report</a>
+     <a class="btn" href="{{ url_for('imaging_report', task='mri', index=0) }}">Brain MRI report</a>
+     <a class="btn" href="{{ url_for('imaging_report', task='mra', index=0) }}">Brain MRA volume report</a></p>
+</section>
+{% endif %}
 {% if user.role in ('admin', 'doctor') %}
 <section class="card">
   <h2>Decision support</h2>

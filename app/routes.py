@@ -555,7 +555,7 @@ def register_routes(app) -> None:
                                thread=thread, me=me)
 
     @app.route("/analysis/ecg/report")
-    @role_required("admin", "doctor")
+    @role_required("admin", "doctor", "reception")
     def ecg_report():
         result = inference.ecg_analysis()
         if result is None:
@@ -572,7 +572,7 @@ def register_routes(app) -> None:
                    f"{result['true_class']}")
 
     @app.route("/analysis/imaging/report")
-    @role_required("admin", "doctor")
+    @role_required("admin", "doctor", "reception")
     def imaging_report():
         task = request.args.get("task", "xray")
         if task not in IMAGING_TASKS:
@@ -596,7 +596,7 @@ def register_routes(app) -> None:
                    f"{result['true_class']}")
 
     @app.route("/analysis/imaging/report/upload")
-    @role_required("admin", "doctor")
+    @role_required("admin", "doctor", "reception")
     def imaging_upload_report():
         stored = session.get("last_upload_result")
         if not stored:
