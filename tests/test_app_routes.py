@@ -109,3 +109,23 @@ def test_add_doctor_form_hidden_from_reception(client):
     resp = client.get("/doctors")
     assert resp.status_code == 200
     assert b"Add doctor" not in resp.data
+
+
+def test_login_username_uppercase(client):
+    resp = login(client, "RIZWAN", "rizwan123")
+    assert resp.status_code == 200
+    assert b"dashboard" in resp.data.lower()
+    assert b"Patients" in resp.data
+
+
+def test_login_username_mixed_case_with_spaces(client):
+    resp = login(client, " Rizwan ", "rizwan123")
+    assert resp.status_code == 200
+    assert b"dashboard" in resp.data.lower()
+    assert b"Patients" in resp.data
+
+
+def test_login_password_remains_case_sensitive(client):
+    resp = client.post("/login", data={"username": "rizwan",
+                                       "password": "RIZWAN123"})
+    assert b"Invalid username or password" in resp.data

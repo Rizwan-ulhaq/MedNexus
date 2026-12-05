@@ -10,10 +10,15 @@ from .db import connect
 
 
 def authenticate(db_path: str, username: str, password: str):
+    # Usernames are case-insensitive: normalise before lookup and compare
+    # case-insensitively so stored names match in any case. Passwords are
+    # compared exactly as entered and remain case-sensitive.
+    normalised = (username or "").strip().lower()
     conn = connect(db_path)
     try:
-        row = conn.execute("SELECT * FROM users WHERE username = ?",
-                           (username,)).fetchone()
+        row = conn.execute(
+            "SELECT * FROM users WHERE username = ? COLLATE NOCASE",
+            (normalised,)).fetchone()
     finally:
         conn.close()
     if row and check_password_hash(row["password_hash"], password):
