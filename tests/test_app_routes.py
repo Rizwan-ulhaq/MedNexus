@@ -67,3 +67,45 @@ def test_add_patient_flow(client):
     assert resp.status_code == 200
     assert b"Patient record added" in resp.data
     assert b"Mosa" in resp.data
+
+
+def test_add_doctor_requires_login(client):
+    resp = client.post("/doctors/add", data={
+        "name": "Ahmed", "specialisation": "Neurology",
+    })
+    assert resp.status_code in (301, 302)
+    assert "/login" in resp.headers["Location"]
+
+
+def test_add_doctor_refused_for_other_roles(client):
+    for username, password in (("ahmad", "ahmad123"), ("khan", "khan123")):
+        login(client, username, password)
+        resp = client.post("/doctors/add", data={
+            "name": "Ahmed", "specialisation": "Neurology",
+        }, follow_redirects=True)
+        assert b"does not have access" in resp.data
+        client.get("/logout")
+    login(client)
+    resp = client.get("/doctors")
+    assert b"Ahmed" not in resp.data
+
+
+def test_add_doctor_flow(client):
+    login(client)
+    resp = client.get("/doctors")
+    assert b"Add doctor" in resp.data
+    resp = client.post("/doctors/add", data={
+        "name": "Ahmed", "specialisation": "Neurology",
+        "contact": "ahmed@mednexus.local",
+    }, follow_redirects=True)
+    assert resp.status_code == 200
+    assert b"Doctor record added" in resp.data
+    assert b"Ahmed" in resp.data
+    assert b"Neurology" in resp.data
+
+
+def test_add_doctor_form_hidden_from_reception(client):
+    login(client, "ahmad", "ahmad123")
+    resp = client.get("/doctors")
+    assert resp.status_code == 200
+    assert b"Add doctor" not in resp.data

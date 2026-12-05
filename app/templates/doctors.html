@@ -2,6 +2,17 @@
 {% block title %}Doctors — MedNexus{% endblock %}
 {% block content %}
 <h1>Doctors</h1>
+{% if user.role == 'admin' %}
+<section class="card">
+  <h2>Add doctor</h2>
+  <form method="post" action="{{ url_for('add_doctor') }}" class="form inline">
+    <label>Name <input type="text" name="name" required></label>
+    <label>Specialisation <input type="text" name="specialisation" required></label>
+    <label>Contact <input type="text" name="contact"></label>
+    <button type="submit" class="btn">Add</button>
+  </form>
+</section>
+{% endif %}
 <section class="card">
   <table>
     <thead><tr><th>ID</th><th>Name</th><th>Specialisation</th><th>Contact</th></tr></thead>

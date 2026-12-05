@@ -116,6 +116,22 @@ def register_routes(app) -> None:
             conn.close()
         return render_template("doctors.html", doctors=rows)
 
+    @app.route("/doctors/add", methods=["POST"])
+    @role_required("admin")
+    def add_doctor():
+        conn = connect(db_path)
+        try:
+            conn.execute(
+                "INSERT INTO doctors (name, specialisation, contact) VALUES (?, ?, ?)",
+                (request.form["name"], request.form["specialisation"],
+                 request.form.get("contact", "")),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        flash("Doctor record added.", "success")
+        return redirect(url_for("doctors"))
+
     @app.route("/appointments")
     @login_required
     def appointments():
