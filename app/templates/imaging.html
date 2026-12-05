@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Imaging Analysis — MedNexus{% endblock %}
+{% block content %}
+<h1>Imaging analysis — {{ task_label }}</h1>
+<nav class="tabs">
+  {% for key, label in tasks.items() %}
+  <a href="{{ url_for('imaging_analysis', task=key) }}" class="{{ 'active' if key == task }}">{{ label }}</a>
+  {% endfor %}
+</nav>
+{% if result is none %}
+<section class="card">
+  <p>The trained imaging model artifacts for this task are not available yet. Train the models first, then return to this page.</p>
+</section>
+{% else %}
+<section class="card">
+  <p class="verdict">Model assessment: <strong>{{ result.predicted_class }}</strong>
+     &nbsp;·&nbsp; Confidence: <strong>{{ '%.1f'|format(result.confidence * 100) }}%</strong>
+     &nbsp;·&nbsp; Recorded category: {{ result.true_class }}</p>
+  <p>Held-out example {{ result.index + 1 }} of {{ result.n_test }}.
+     Uncertainty (predictive entropy): {{ '%.3f'|format(result.uncertainty_entropy) }}.</p>
+  <div class="imgrow">
+    <figure><img src="{{ url_for('static', filename=result.input_image) }}" alt="Input image">
+      <figcaption>Input</figcaption></figure>
+    <figure><img src="{{ url_for('static', filename=result.overlay_image) }}" alt="Grad-CAM++ overlay">
+      <figcaption>Grad-CAM++ overlay</figcaption></figure>
+  </div>
+  <p>
+    <a class="btn" href="{{ url_for('imaging_analysis', task=task, index=result.index - 1) }}">Previous example</a>
+    <a class="btn" href="{{ url_for('imaging_analysis', task=task, index=result.index + 1) }}">Next example</a>
+  </p>
+  <h3>Class probabilities</h3>
+  <table>
+    <thead><tr><th>Category</th><th>Probability</th></tr></thead>
+    <tbody>
+    {% for name, prob in result.probabilities.items() %}
+      <tr><td>{{ name }}</td><td>{{ '%.3f'|format(prob) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

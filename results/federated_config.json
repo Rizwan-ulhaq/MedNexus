@@ -1,0 +1,9 @@
+{
+  "seed": 42,
+  "n_clients": 3,
+  "rounds": 4,
+  "local_epochs": 1,
+  "subset_size": 1800,
+  "batch_size": 64,
+  "lr": 0.001
+}

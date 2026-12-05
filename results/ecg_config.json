@@ -1,0 +1,15 @@
+{
+  "seed": 42,
+  "signal_length": 500,
+  "n_leads": 12,
+  "conv_channels": 48,
+  "hidden_size": 128,
+  "embed_dim": 128,
+  "dropout": 0.3,
+  "batch_size": 64,
+  "ae_epochs": 3,
+  "epochs": 14,
+  "lr": 0.001,
+  "weight_decay": 0.0001,
+  "mc_samples": 30
+}

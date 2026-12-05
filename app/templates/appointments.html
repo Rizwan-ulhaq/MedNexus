@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Appointments — MedNexus{% endblock %}
+{% block content %}
+<h1>Appointments</h1>
+<section class="card">
+  <table>
+    <thead><tr><th>When</th><th>Patient</th><th>Doctor</th><th>Status</th><th>Reason</th></tr></thead>
+    <tbody>
+    {% for a in appointments %}
+      <tr><td>{{ a.scheduled_at }}</td><td>{{ a.patient_name }}</td><td>{{ a.doctor_name }}</td>
+          <td>{{ a.status }}</td><td>{{ a.reason }}</td></tr>
+    {% else %}
+      <tr><td colspan="5">No appointments recorded.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% if user.role in ('admin', 'reception') %}
+<section class="card">
+  <h2>Schedule appointment</h2>
+  <form method="post" action="{{ url_for('add_appointment') }}" class="form inline">
+    <label>Patient
+      <select name="patient_id">
+        {% for p in patients %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Doctor
+      <select name="doctor_id">
+        {% for d in doctors %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>When <input type="text" name="scheduled_at" placeholder="2026-01-15 09:00" required></label>
+    <label>Reason <input type="text" name="reason"></label>
+    <button type="submit" class="btn">Schedule</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

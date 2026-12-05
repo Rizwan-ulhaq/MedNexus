@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Doctors — MedNexus{% endblock %}
+{% block content %}
+<h1>Doctors</h1>
+<section class="card">
+  <table>
+    <thead><tr><th>ID</th><th>Name</th><th>Specialisation</th><th>Contact</th></tr></thead>
+    <tbody>
+    {% for d in doctors %}
+      <tr><td>{{ d.id }}</td><td>{{ d.name }}</td><td>{{ d.specialisation }}</td><td>{{ d.contact }}</td></tr>
+    {% else %}
+      <tr><td colspan="4">No doctors recorded.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

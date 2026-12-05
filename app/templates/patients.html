@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Patients — MedNexus{% endblock %}
+{% block content %}
+<h1>Patients</h1>
+<section class="card">
+  <table>
+    <thead><tr><th>ID</th><th>Name</th><th>Age</th><th>Sex</th><th>Contact</th><th>Note</th></tr></thead>
+    <tbody>
+    {% for p in patients %}
+      <tr><td>{{ p.id }}</td><td>{{ p.name }}</td><td>{{ p.age }}</td><td>{{ p.sex }}</td>
+          <td>{{ p.contact }}</td><td>{{ p.note }}</td></tr>
+    {% else %}
+      <tr><td colspan="6">No patients recorded.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% if user.role in ('admin', 'reception') %}
+<section class="card">
+  <h2>Add patient</h2>
+  <form method="post" action="{{ url_for('add_patient') }}" class="form inline">
+    <label>Name <input type="text" name="name" required></label>
+    <label>Age <input type="number" name="age" min="0" max="120" required></label>
+    <label>Sex
+      <select name="sex"><option value="M">M</option><option value="F">F</option></select>
+    </label>
+    <label>Contact <input type="text" name="contact"></label>
+    <label>Note <input type="text" name="note"></label>
+    <button type="submit" class="btn">Add</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

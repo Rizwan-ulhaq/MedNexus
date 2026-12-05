@@ -1,0 +1,180 @@
+"""Inference services for the web layer.
+
+Loads trained model artifacts on first use and exposes the two analysis
+services behind the clinical pages: ECG record analysis (prediction,
+Monte Carlo Dropout confidence, SHAP tabular factors, trace figure) and
+imaging analysis (prediction, confidence, Grad-CAM++ overlay figure).
+When artifacts have not been produced yet, the services return None so
+pages can show a notice instead of failing.
+"""
+from __future__ import annotations
+
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.normpath(os.path.join(os.path.dirname(__file__), "..")))
+
+from mednexus.config import artifacts_dir, default_data_dir  # noqa: E402
+
+_CACHE: dict = {}
+
+
+def _generated_dir() -> str:
+    path = os.path.join(os.path.dirname(__file__), "static", "generated")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def _load_ecg_models():
+    if "ecg" in _CACHE:
+        return _CACHE["ecg"]
+    import torch
+
+    from mednexus.models.fusion import FusionClassifier, TabularClassifier
+
+    fusion_path = os.path.join(artifacts_dir(), "ecg_fusion.pt")
+    tabular_path = os.path.join(artifacts_dir(), "ecg_tabular.pt")
+    demo_path = os.path.join(artifacts_dir(), "ecg_demo_record.npz")
+    if not (os.path.exists(fusion_path) and os.path.exists(tabular_path)
+            and os.path.exists(demo_path)):
+        _CACHE["ecg"] = None
+        return None
+    ckpt = torch.load(fusion_path, map_location="cpu", weights_only=False)
+    cfg = ckpt["config"]
+    classes = ckpt["classes"]
+    fusion = FusionClassifier(
+        26, len(classes), embed_dim=cfg["embed_dim"], dropout=cfg["dropout"],
+        n_leads=cfg["n_leads"], conv_channels=cfg["conv_channels"],
+        hidden_size=cfg["hidden_size"])
+    fusion.load_state_dict(ckpt["state_dict"])
+    fusion.eval()
+    tckpt = torch.load(tabular_path, map_location="cpu", weights_only=False)
+    tabular = TabularClassifier(26, len(classes), cfg["embed_dim"], cfg["dropout"])
+    tabular.load_state_dict(tckpt["state_dict"])
+    tabular.eval()
+    demo = np.load(demo_path)
+    scaler = np.load(os.path.join(artifacts_dir(), "ecg_tabular_scaler.npz"))
+    bundle = {"fusion": fusion, "tabular": tabular, "classes": classes,
+              "demo": demo, "scaler": scaler}
+    _CACHE["ecg"] = bundle
+    return bundle
+
+
+def _plot_ecg(signal: np.ndarray, path: str) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    lead_names = ["I", "II", "III", "aVR", "aVL", "aVF", "V1", "V2", "V3", "V4", "V5", "V6"]
+    fig, axes = plt.subplots(6, 2, figsize=(10, 9), sharex=True)
+    for i, ax in enumerate(axes.flat):
+        ax.plot(signal[i], linewidth=0.7)
+        ax.set_ylabel(lead_names[i], fontsize=8)
+        ax.tick_params(labelsize=7)
+    fig.suptitle("12-lead ECG record under analysis")
+    fig.tight_layout()
+    fig.savefig(path, dpi=110)
+    plt.close(fig)
+
+
+def ecg_analysis() -> dict | None:
+    bundle = _load_ecg_models()
+    if bundle is None:
+        return None
+    import torch
+
+    from mednexus.data.ecg_data import class_names as ecg_class_names
+    from mednexus.data.ecg_data import load_metadata, load_split
+    from mednexus.explain.shap_tabular import explain_tabular
+    from mednexus.predict import mc_predict
+
+    demo = bundle["demo"]
+    signal = torch.tensor(demo["signal"][None], dtype=torch.float32)
+    tabular = torch.tensor(demo["tabular"][None], dtype=torch.float32)
+    result = mc_predict(bundle["fusion"], (signal, tabular), n_samples=30,
+                        class_names=bundle["classes"])
+    result["true_class"] = bundle["classes"][int(demo["label"])]
+    result["record_id"] = int(demo["record_id"])
+
+    # SHAP factors from the tabular branch, against a reference sample of
+    # held-out records standardised with the training statistics.
+    try:
+        data_dir = default_data_dir()
+        classes = ecg_class_names(load_metadata(data_dir))
+        split = load_split(data_dir, "test", classes, limit=25)
+        mu, sd = bundle["scaler"]["mean"], bundle["scaler"]["std"]
+        background = ((split.tabular - mu) / sd).astype(np.float32)
+        explanation = explain_tabular(bundle["tabular"], demo["tabular"],
+                                      background, bundle["classes"], top_k=5)
+        result["top_factors"] = explanation["top_factors"]
+    except Exception:
+        result["top_factors"] = []
+
+    trace_path = os.path.join(_generated_dir(), "ecg_trace.png")
+    _plot_ecg(demo["signal"], trace_path)
+    result["trace_image"] = "generated/ecg_trace.png"
+    return result
+
+
+def _load_imaging_model(task: str):
+    key = f"imaging_{task}"
+    if key in _CACHE:
+        return _CACHE[key]
+    import torch
+
+    from mednexus.models.imaging import HybridImagingNet
+
+    path = os.path.join(artifacts_dir(), f"imaging_{task}_hybrid.pt")
+    if not os.path.exists(path):
+        _CACHE[key] = None
+        return None
+    ckpt = torch.load(path, map_location="cpu", weights_only=False)
+    cfg = ckpt["config"]
+    model = HybridImagingNet(
+        ckpt["spatial_dims"], tuple(ckpt["input_shape"]), len(ckpt["classes"]),
+        embed_dim=cfg["embed_dim"], depth=cfg["depth"],
+        num_heads=cfg["num_heads"], dropout=cfg["dropout"])
+    model.load_state_dict(ckpt["state_dict"])
+    model.eval()
+    bundle = {"model": model, "classes": ckpt["classes"]}
+    _CACHE[key] = bundle
+    return bundle
+
+
+def imaging_analysis(task: str, index: int = 0) -> dict | None:
+    bundle = _load_imaging_model(task)
+    if bundle is None:
+        return None
+    import torch
+    from PIL import Image
+
+    from mednexus.data.imaging_data import load_imaging_split
+    from mednexus.explain.gradcam import GradCAMPlusPlus, overlay_heatmap
+    from mednexus.predict import mc_predict
+
+    images, labels = load_imaging_split(default_data_dir(), task, "test")
+    index = int(index) % len(labels)
+    raw = images[index]
+    img = raw.astype(np.float32) / 255.0
+    volume = raw.ndim == 3
+    tensor = torch.tensor(img[None, None], dtype=torch.float32)
+    result = mc_predict(bundle["model"], (tensor,), n_samples=30,
+                        class_names=bundle["classes"])
+    result["true_class"] = bundle["classes"][int(labels[index])]
+    result["index"] = index
+    result["n_test"] = int(len(labels))
+
+    slice_img = img[img.shape[0] // 2] if volume else img
+    cam_tool = GradCAMPlusPlus(bundle["model"])
+    cam = cam_tool(tensor.clone().requires_grad_(True))
+    cam_tool.remove()
+    overlay = overlay_heatmap(slice_img, cam)
+    gen = _generated_dir()
+    Image.fromarray((slice_img * 255).astype(np.uint8)).save(
+        os.path.join(gen, f"imaging_{task}_input.png"))
+    Image.fromarray(overlay).save(os.path.join(gen, f"imaging_{task}_overlay.png"))
+    result["input_image"] = f"generated/imaging_{task}_input.png"
+    result["overlay_image"] = f"generated/imaging_{task}_overlay.png"
+    return result

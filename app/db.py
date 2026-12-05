@@ -1,0 +1,105 @@
+"""SQLite storage for the operations layer: users, patients, doctors
+and appointments. Uses the standard library sqlite3 module."""
+from __future__ import annotations
+
+import os
+import sqlite3
+
+from werkzeug.security import generate_password_hash
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL,
+    display_name TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS patients (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    age INTEGER NOT NULL,
+    sex TEXT NOT NULL,
+    contact TEXT,
+    note TEXT
+);
+CREATE TABLE IF NOT EXISTS doctors (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    specialisation TEXT NOT NULL,
+    contact TEXT
+);
+CREATE TABLE IF NOT EXISTS appointments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL REFERENCES patients(id),
+    doctor_id INTEGER NOT NULL REFERENCES doctors(id),
+    scheduled_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'scheduled',
+    reason TEXT
+);
+"""
+
+SEED_USERS = [
+    ("rizwan", "rizwan123", "admin", "Rizwan"),
+    ("khan", "khan123", "doctor", "Khan"),
+    ("ahmad", "ahmad123", "reception", "Ahmad"),
+    ("mosa", "mosa123", "doctor", "Mosa"),
+]
+
+SEED_DOCTORS = [
+    ("Khan", "Cardiology", "khan@mednexus.local"),
+    ("Mosa", "Radiology", "mosa@mednexus.local"),
+    ("Rizwan", "Internal Medicine", "rizwan@mednexus.local"),
+]
+
+SEED_PATIENTS = [
+    ("Ahmad", 54, "M", "ahmad@mednexus.local", "Follow-up ECG review"),
+    ("Mosa", 47, "F", "mosa.p@mednexus.local", "Chest imaging requested"),
+    ("Khan", 63, "M", "khan.p@mednexus.local", "Blood pressure monitoring"),
+    ("Rizwan", 38, "M", "rizwan.p@mednexus.local", "Routine check-up"),
+    ("Ahmad", 71, "M", "ahmad.s@mednexus.local", "Post-treatment review"),
+]
+
+SEED_APPOINTMENTS = [
+    (1, 1, "2026-01-12 09:30", "scheduled", "ECG analysis review"),
+    (2, 2, "2026-01-12 10:15", "scheduled", "Imaging results discussion"),
+    (3, 1, "2026-01-13 11:00", "completed", "Routine consultation"),
+    (4, 3, "2026-01-14 08:45", "scheduled", "Annual examination"),
+]
+
+
+def connect(db_path: str) -> sqlite3.Connection:
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db(db_path: str) -> None:
+    os.makedirs(os.path.dirname(db_path), exist_ok=True)
+    conn = connect(db_path)
+    try:
+        conn.executescript(SCHEMA)
+        count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        if count == 0:
+            for username, password, role, display in SEED_USERS:
+                conn.execute(
+                    "INSERT INTO users (username, password_hash, role, display_name)"
+                    " VALUES (?, ?, ?, ?)",
+                    (username, generate_password_hash(password), role, display),
+                )
+            conn.executemany(
+                "INSERT INTO doctors (name, specialisation, contact) VALUES (?, ?, ?)",
+                SEED_DOCTORS,
+            )
+            conn.executemany(
+                "INSERT INTO patients (name, age, sex, contact, note) VALUES (?, ?, ?, ?, ?)",
+                SEED_PATIENTS,
+            )
+            conn.executemany(
+                "INSERT INTO appointments (patient_id, doctor_id, scheduled_at, status, reason)"
+                " VALUES (?, ?, ?, ?, ?)",
+                SEED_APPOINTMENTS,
+            )
+            conn.commit()
+    finally:
+        conn.close()

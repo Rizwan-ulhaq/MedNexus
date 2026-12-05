@@ -1,0 +1,83 @@
+{
+  "classes": [
+    "Conduction Disturbance",
+    "Hypertrophy",
+    "Myocardial Infarction",
+    "Normal",
+    "ST/T Change"
+  ],
+  "split_sizes": {
+    "train": 3000,
+    "val": 599,
+    "test": 1200
+  },
+  "baselines": {
+    "logistic_regression": {
+      "accuracy": 0.6075,
+      "macro_f1": 0.34194191791893613,
+      "n_test": 1200,
+      "macro_auc": 0.7537090441812107,
+      "cv3_train_accuracy_mean": 0.6063333333333333,
+      "cv3_train_accuracy_std": 0.006342099196813488
+    },
+    "random_forest": {
+      "accuracy": 0.6066666666666667,
+      "macro_f1": 0.32431786844275046,
+      "n_test": 1200,
+      "macro_auc": 0.7746372091793163,
+      "cv3_train_accuracy_mean": 0.6176666666666667,
+      "cv3_train_accuracy_std": 0.005734883511361756
+    }
+  },
+  "ecg_only": {
+    "accuracy": 0.7216666666666667,
+    "macro_f1": 0.5154736690060744,
+    "n_test": 1200,
+    "macro_auc": 0.8345372507901916
+  },
+  "tabular_only": {
+    "accuracy": 0.6158333333333333,
+    "macro_f1": 0.32482255477135147,
+    "n_test": 1200,
+    "macro_auc": 0.7669158610367521
+  },
+  "late_fusion": {
+    "accuracy": 0.725,
+    "macro_f1": 0.5108925491500361,
+    "n_test": 1200,
+    "macro_auc": 0.8572610669751988
+  },
+  "cross_attention_fusion": {
+    "accuracy": 0.7291666666666666,
+    "macro_f1": 0.5377683673968594,
+    "n_test": 1200,
+    "macro_auc": 0.8529616930368091
+  },
+  "ablation": {
+    "tabular_only": {
+      "accuracy": 0.6158333333333333,
+      "macro_f1": 0.32482255477135147,
+      "n_test": 1200,
+      "macro_auc": 0.7669158610367521
+    },
+    "ecg_only": {
+      "accuracy": 0.7216666666666667,
+      "macro_f1": 0.5154736690060744,
+      "n_test": 1200,
+      "macro_auc": 0.8345372507901916
+    },
+    "late_fusion": {
+      "accuracy": 0.725,
+      "macro_f1": 0.5108925491500361,
+      "n_test": 1200,
+      "macro_auc": 0.8572610669751988
+    },
+    "cross_attention_fusion": {
+      "accuracy": 0.7291666666666666,
+      "macro_f1": 0.5377683673968594,
+      "n_test": 1200,
+      "macro_auc": 0.8529616930368091
+    }
+  },
+  "training_seconds": 446.1
+}

@@ -1,0 +1,114 @@
+{
+  "xray": {
+    "classes": [
+      "normal",
+      "pneumonia"
+    ],
+    "spatial_dims": 2,
+    "split_sizes": {
+      "train": 4708,
+      "val": 524,
+      "test": 624
+    },
+    "hybrid_cnn_transformer": {
+      "accuracy": 0.8237179487179487,
+      "macro_f1": 0.7866839043309631,
+      "n_test": 624,
+      "macro_auc": 0.950887573964497
+    },
+    "resnet18": {
+      "accuracy": 0.8589743589743589,
+      "macro_f1": 0.8344907407407407,
+      "n_test": 624,
+      "macro_auc": 0.9660146833223756
+    },
+    "note": "hybrid metrics recovered from the saved artifact after a figure-rendering failure; baseline retrained with the identical configuration"
+  },
+  "ct": {
+    "classes": [
+      "bladder",
+      "femur-left",
+      "femur-right",
+      "heart",
+      "kidney-left",
+      "kidney-right",
+      "liver",
+      "lung-left",
+      "lung-right",
+      "pancreas",
+      "spleen"
+    ],
+    "spatial_dims": 2,
+    "split_sizes": {
+      "train": 6000,
+      "val": 1000,
+      "test": 2000
+    },
+    "hybrid_cnn_transformer": {
+      "accuracy": 0.8235,
+      "macro_f1": 0.8188783891084978,
+      "n_test": 2000,
+      "macro_auc": 0.9811255669313542
+    },
+    "resnet18": {
+      "accuracy": 0.856,
+      "macro_f1": 0.8532616356691801,
+      "n_test": 2000,
+      "macro_auc": 0.9848253572078317
+    },
+    "seconds": 424.8
+  },
+  "mri": {
+    "classes": [
+      "Glioma",
+      "Meningioma",
+      "No Tumour",
+      "Pituitary Tumour"
+    ],
+    "spatial_dims": 2,
+    "split_sizes": {
+      "train": 1400,
+      "val": 200,
+      "test": 600
+    },
+    "hybrid_cnn_transformer": {
+      "accuracy": 0.7066666666666667,
+      "macro_f1": 0.6990079506409822,
+      "n_test": 600,
+      "macro_auc": 0.8759037037037037
+    },
+    "resnet18": {
+      "accuracy": 0.7983333333333333,
+      "macro_f1": 0.791810108588864,
+      "n_test": 600,
+      "macro_auc": 0.9357037037037037
+    },
+    "seconds": 378.3
+  },
+  "mra": {
+    "classes": [
+      "vessel",
+      "aneurysm"
+    ],
+    "spatial_dims": 3,
+    "split_sizes": {
+      "train": 1335,
+      "val": 191,
+      "test": 382
+    },
+    "hybrid_cnn_transformer": {
+      "accuracy": 0.887434554973822,
+      "macro_f1": 0.47018030513176146,
+      "n_test": 382,
+      "macro_auc": 0.7019276943129588
+    },
+    "compact_cnn": {
+      "accuracy": 0.887434554973822,
+      "macro_f1": 0.47018030513176146,
+      "n_test": 382,
+      "macro_auc": 0.7622281676613843
+    },
+    "loss_weighting": "inverse class frequency (first run collapsed to the majority category)",
+    "seconds": 725.8
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "n_clients": 3,
+  "rounds": 4,
+  "local_epochs": 1,
+  "subset_size": 1800,
+  "partition_sizes": [
+    795,
+    573,
+    432
+  ],
+  "round_metrics": [
+    {
+      "round": 1,
+      "accuracy": 0.5525,
+      "macro_f1": 0.1423510466988728,
+      "n_test": 1200,
+      "macro_auc": 0.6989275728248783
+    },
+    {
+      "round": 2,
+      "accuracy": 0.5541666666666667,
+      "macro_f1": 0.14985044786494198,
+      "n_test": 1200,
+      "macro_auc": 0.7110739222720792
+    },
+    {
+      "round": 3,
+      "accuracy": 0.6,
+      "macro_f1": 0.2611450902217637,
+      "n_test": 1200,
+      "macro_auc": 0.7298057968297365
+    },
+    {
+      "round": 4,
+      "accuracy": 0.6383333333333333,
+      "macro_f1": 0.35938358411584387,
+      "n_test": 1200,
+      "macro_auc": 0.762082213943159
+    }
+  ],
+  "federated_final": {
+    "round": 4,
+    "accuracy": 0.6383333333333333,
+    "macro_f1": 0.35938358411584387,
+    "n_test": 1200,
+    "macro_auc": 0.762082213943159
+  },
+  "centralised_same_subset": {
+    "accuracy": 0.6958333333333333,
+    "macro_f1": 0.47077232562123933,
+    "n_test": 1200,
+    "macro_auc": 0.8007613195809071
+  },
+  "seconds": 77.5
+}

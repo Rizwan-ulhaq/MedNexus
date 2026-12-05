@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}ECG Analysis — MedNexus{% endblock %}
+{% block content %}
+<h1>ECG analysis</h1>
+{% if result is none %}
+<section class="card">
+  <p>The trained ECG model artifacts are not available yet. Train the models first, then return to this page.</p>
+</section>
+{% else %}
+<section class="card">
+  <h2>Record {{ result.record_id }}</h2>
+  <p class="verdict">Model assessment: <strong>{{ result.predicted_class }}</strong>
+     &nbsp;·&nbsp; Confidence: <strong>{{ '%.1f'|format(result.confidence * 100) }}%</strong>
+     &nbsp;·&nbsp; Recorded category: {{ result.true_class }}</p>
+  <p>Uncertainty (predictive entropy): {{ '%.3f'|format(result.uncertainty_entropy) }}.
+     Estimates average 30 stochastic forward passes with dropout enabled.</p>
+  <h3>Class probabilities</h3>
+  <table>
+    <thead><tr><th>Category</th><th>Probability</th><th>Std. dev.</th></tr></thead>
+    <tbody>
+    {% for name, prob in result.probabilities.items() %}
+      <tr><td>{{ name }}</td><td>{{ '%.3f'|format(prob) }}</td>
+          <td>{{ '%.3f'|format(result.probability_std[name]) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if result.top_factors %}
+  <h3>Leading tabular factors (SHAP)</h3>
+  <table>
+    <thead><tr><th>Feature</th><th>Value</th><th>Contribution</th><th>Effect</th></tr></thead>
+    <tbody>
+    {% for f in result.top_factors %}
+      <tr><td>{{ f.feature }}</td><td>{{ '%.3f'|format(f.value) }}</td>
+          <td>{{ '%.3f'|format(f.contribution) }}</td><td>{{ f.direction }} the assessment</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <img class="wide" src="{{ url_for('static', filename=result.trace_image) }}" alt="ECG trace">
+</section>
+{% endif %}
+{% endblock %}
