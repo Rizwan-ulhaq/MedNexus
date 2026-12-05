@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Home — MedNexus{% endblock %}
+{% block content %}
+<h1>Welcome, {{ user.display_name }}</h1>
+<section class="card">
+  <h2>Your upcoming appointments</h2>
+  <table>
+    <thead><tr><th>When</th><th>Doctor</th><th>Status</th><th>Reason</th></tr></thead>
+    <tbody>
+    {% for a in upcoming %}
+      <tr><td>{{ a.scheduled_at }}</td><td>{{ a.doctor_name }}</td>
+          <td>{{ a.status }}</td><td>{{ a.reason }}</td></tr>
+    {% else %}
+      <tr><td colspan="4">You have no upcoming appointments.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p><a href="{{ url_for('my_appointments') }}">View all my appointments</a></p>
+</section>
+<section class="card">
+  <h2>What you can do</h2>
+  <p>Browse our doctors and book an appointment with the doctor you choose,
+     or send the clinic team a message if you have a question.</p>
+  <p><a class="btn" href="{{ url_for('doctors') }}">See doctors</a>
+     <a class="btn" href="{{ url_for('book') }}">Book an appointment</a>
+     <a class="btn" href="{{ url_for('chat') }}">Message the clinic</a></p>
+</section>
+{% endblock %}

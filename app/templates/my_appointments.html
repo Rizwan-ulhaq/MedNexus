@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}My Appointments — MedNexus{% endblock %}
+{% block content %}
+<h1>My Appointments</h1>
+<section class="card">
+  <table>
+    <thead><tr><th>When</th><th>Doctor</th><th>Specialisation</th><th>Status</th><th>Reason</th><th></th></tr></thead>
+    <tbody>
+    {% for a in appointments %}
+      <tr>
+        <td>{{ a.scheduled_at }}</td>
+        <td>{{ a.doctor_name }}</td>
+        <td>{{ a.doctor_specialisation }}</td>
+        <td>{{ a.status }}</td>
+        <td>{{ a.reason }}</td>
+        <td>
+          {% if a.cancellable %}
+          <form method="post" action="{{ url_for('cancel_appointment', appointment_id=a.id) }}">
+            <button type="submit" class="btn">Cancel</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6">You have no appointments yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p><a class="btn" href="{{ url_for('book') }}">Book an appointment</a></p>
+</section>
+{% endblock %}

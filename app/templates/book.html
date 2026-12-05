@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Book an appointment — MedNexus{% endblock %}
+{% block content %}
+<h1>Book an appointment</h1>
+<section class="card">
+  <h2>Check a doctor's booked times</h2>
+  <form method="get" action="{{ url_for('book') }}" class="form inline">
+    <label>Doctor
+      <select name="doctor_id">
+        {% for d in doctors %}
+        <option value="{{ d.id }}" {% if d.id == selected_id %}selected{% endif %}>{{ d.name }} — {{ d.specialisation }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="btn">View booked times</button>
+  </form>
+  {% if selected_id %}
+  <table>
+    <thead><tr><th>Already booked</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for b in booked %}
+      <tr><td>{{ b.scheduled_at }}</td><td>{{ b.status }}</td></tr>
+    {% else %}
+      <tr><td colspan="2">No appointments booked yet — every time is free.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+<section class="card">
+  <h2>Choose your appointment</h2>
+  <form method="post" action="{{ url_for('book') }}" class="form inline">
+    <label>Doctor
+      <select name="doctor_id">
+        {% for d in doctors %}
+        <option value="{{ d.id }}" {% if d.id == selected_id %}selected{% endif %}>{{ d.name }} — {{ d.specialisation }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>When <input type="datetime-local" name="scheduled_at" required></label>
+    <label>Reason <input type="text" name="reason"></label>
+    <button type="submit" class="btn">Book</button>
+  </form>
+</section>
+{% endblock %}

@@ -6,10 +6,28 @@ from datetime import datetime
 
 from flask import (current_app, flash, redirect, render_template, request,
                    send_from_directory, session, url_for)
+from werkzeug.security import generate_password_hash
 
 from . import inference
 from .auth import authenticate, current_user, login_required, role_required
 from .db import connect
+
+STAFF_ROLES = ("admin", "doctor", "reception")
+
+
+def parse_appointment_time(value):
+    """Parse an appointment timestamp stored as text, accepting both the
+    staff form format ('2026-01-15 09:00') and the browser datetime-local
+    format ('2026-01-15T09:00'). Returns None when unparseable."""
+    if not value:
+        return None
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M",
+                "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S"):
+        try:
+            return datetime.strptime(value.strip(), fmt)
+        except (ValueError, AttributeError):
+            continue
+    return None
 
 IMAGING_TASKS = {
     "xray": "Chest X-ray",
@@ -25,6 +43,16 @@ UPLOAD_TASKS = {key: IMAGING_TASKS[key] for key in ("xray", "ct", "mri")}
 
 def register_routes(app) -> None:
     db_path = app.config["DB_PATH"]
+
+    def patient_record(user_id: int):
+        """The patients-table record linked to a user account, if any."""
+        conn = connect(db_path)
+        try:
+            return conn.execute(
+                "SELECT * FROM patients WHERE user_id = ?",
+                (user_id,)).fetchone()
+        finally:
+            conn.close()
 
     def unread_message_count(user_id: int) -> int:
         conn = connect(db_path)
@@ -69,9 +97,80 @@ def register_routes(app) -> None:
         session.clear()
         return redirect(url_for("login"))
 
+    @app.route("/register", methods=["GET", "POST"])
+    def register():
+        if current_user() is not None:
+            return redirect(url_for("dashboard"))
+        if request.method == "POST":
+            name = request.form.get("name", "").strip()
+            # Usernames are case-insensitive, matching the sign-in rules.
+            username = request.form.get("username", "").strip().lower()
+            password = request.form.get("password", "")
+            contact = request.form.get("contact", "").strip()
+            sex = request.form.get("sex", "M")
+            if sex not in ("M", "F"):
+                sex = "M"
+            try:
+                age = int(request.form.get("age", ""))
+            except (TypeError, ValueError):
+                age = None
+            if (not name or not username or not password
+                    or age is None or not 0 <= age <= 120):
+                flash("Please complete all required fields.", "danger")
+                return render_template("register.html")
+            conn = connect(db_path)
+            try:
+                taken = conn.execute(
+                    "SELECT id FROM users WHERE username = ? COLLATE NOCASE",
+                    (username,)).fetchone()
+                if taken is not None:
+                    flash("That username is already taken — please choose"
+                          " another.", "danger")
+                    return render_template("register.html")
+                cursor = conn.execute(
+                    "INSERT INTO users (username, password_hash, role,"
+                    " display_name) VALUES (?, ?, 'patient', ?)",
+                    (username, generate_password_hash(password), name))
+                user_id = cursor.lastrowid
+                conn.execute(
+                    "INSERT INTO patients (name, age, sex, contact, note,"
+                    " user_id) VALUES (?, ?, ?, ?, '', ?)",
+                    (name, age, sex, contact, user_id))
+                conn.commit()
+                row = conn.execute("SELECT * FROM users WHERE id = ?",
+                                   (user_id,)).fetchone()
+            finally:
+                conn.close()
+            session.clear()
+            session["user_id"] = row["id"]
+            session["username"] = row["username"]
+            session["role"] = row["role"]
+            session["display_name"] = row["display_name"]
+            flash("Welcome to MedNexus — your account is ready.", "success")
+            return redirect(url_for("dashboard"))
+        return render_template("register.html")
+
     @app.route("/dashboard")
     @login_required
     def dashboard():
+        user = current_user()
+        if user["role"] == "patient":
+            record = patient_record(user["id"])
+            upcoming = []
+            if record is not None:
+                conn = connect(db_path)
+                try:
+                    upcoming = conn.execute(
+                        "SELECT a.*, d.name AS doctor_name"
+                        " FROM appointments a"
+                        " JOIN doctors d ON d.id = a.doctor_id"
+                        " WHERE a.patient_id = ?"
+                        " AND LOWER(a.status) = 'scheduled'"
+                        " ORDER BY a.scheduled_at LIMIT 5",
+                        (record["id"],)).fetchall()
+                finally:
+                    conn.close()
+            return render_template("patient_dashboard.html", upcoming=upcoming)
         conn = connect(db_path)
         try:
             counts = {
@@ -79,7 +178,8 @@ def register_routes(app) -> None:
                 "doctors": conn.execute("SELECT COUNT(*) FROM doctors").fetchone()[0],
                 "appointments": conn.execute("SELECT COUNT(*) FROM appointments").fetchone()[0],
                 "scheduled": conn.execute(
-                    "SELECT COUNT(*) FROM appointments WHERE status = 'scheduled'"
+                    "SELECT COUNT(*) FROM appointments"
+                    " WHERE LOWER(status) = 'scheduled'"
                 ).fetchone()[0],
             }
             upcoming = conn.execute(
@@ -94,7 +194,7 @@ def register_routes(app) -> None:
         return render_template("dashboard.html", counts=counts, upcoming=upcoming)
 
     @app.route("/patients")
-    @login_required
+    @role_required(*STAFF_ROLES)
     def patients():
         conn = connect(db_path)
         try:
@@ -146,7 +246,7 @@ def register_routes(app) -> None:
         return redirect(url_for("doctors"))
 
     @app.route("/appointments")
-    @login_required
+    @role_required(*STAFF_ROLES)
     def appointments():
         conn = connect(db_path)
         try:
@@ -180,6 +280,117 @@ def register_routes(app) -> None:
             conn.close()
         flash("Appointment scheduled.", "success")
         return redirect(url_for("appointments"))
+
+    @app.route("/book", methods=["GET", "POST"])
+    @role_required("patient")
+    def book():
+        record = patient_record(current_user()["id"])
+        if record is None:
+            flash("Your patient record could not be found. Please contact"
+                  " the clinic.", "danger")
+            return redirect(url_for("dashboard"))
+        conn = connect(db_path)
+        try:
+            doctor_rows = conn.execute(
+                "SELECT * FROM doctors ORDER BY name").fetchall()
+            if request.method == "POST":
+                doctor_id = request.form.get("doctor_id", type=int)
+                doctor = None
+                if doctor_id is not None:
+                    doctor = conn.execute(
+                        "SELECT * FROM doctors WHERE id = ?",
+                        (doctor_id,)).fetchone()
+                if doctor is None:
+                    flash("Please choose a doctor.", "danger")
+                    return redirect(url_for("book"))
+                when = parse_appointment_time(
+                    request.form.get("scheduled_at", ""))
+                if when is None:
+                    flash("Please choose a valid date and time.", "danger")
+                    return redirect(url_for("book", doctor_id=doctor_id))
+                if when <= datetime.now():
+                    flash("Please choose a time in the future.", "danger")
+                    return redirect(url_for("book", doctor_id=doctor_id))
+                taken = conn.execute(
+                    "SELECT scheduled_at FROM appointments"
+                    " WHERE doctor_id = ? AND LOWER(status) != 'cancelled'",
+                    (doctor_id,)).fetchall()
+                if any(parse_appointment_time(row["scheduled_at"]) == when
+                       for row in taken):
+                    flash(f"Dr {doctor['name']} is not available at that"
+                          " time — please choose another time.", "danger")
+                    return redirect(url_for("book", doctor_id=doctor_id))
+                conn.execute(
+                    "INSERT INTO appointments (patient_id, doctor_id,"
+                    " scheduled_at, status, reason)"
+                    " VALUES (?, ?, ?, 'Scheduled', ?)",
+                    (record["id"], doctor_id,
+                     when.strftime("%Y-%m-%d %H:%M"),
+                     request.form.get("reason", "").strip()))
+                conn.commit()
+                flash("Appointment booked.", "success")
+                return redirect(url_for("my_appointments"))
+            selected_id = request.args.get("doctor_id", default=None,
+                                           type=int)
+            booked = []
+            if selected_id is not None:
+                booked = conn.execute(
+                    "SELECT scheduled_at, status FROM appointments"
+                    " WHERE doctor_id = ? AND LOWER(status) != 'cancelled'"
+                    " ORDER BY scheduled_at",
+                    (selected_id,)).fetchall()
+        finally:
+            conn.close()
+        return render_template("book.html", doctors=doctor_rows,
+                               selected_id=selected_id, booked=booked)
+
+    @app.route("/my/appointments")
+    @role_required("patient")
+    def my_appointments():
+        record = patient_record(current_user()["id"])
+        rows = []
+        if record is not None:
+            conn = connect(db_path)
+            try:
+                found = conn.execute(
+                    "SELECT a.*, d.name AS doctor_name,"
+                    " d.specialisation AS doctor_specialisation"
+                    " FROM appointments a"
+                    " JOIN doctors d ON d.id = a.doctor_id"
+                    " WHERE a.patient_id = ? ORDER BY a.scheduled_at",
+                    (record["id"],)).fetchall()
+            finally:
+                conn.close()
+            rows = [dict(row, cancellable=row["status"].lower() == "scheduled")
+                    for row in found]
+        return render_template("my_appointments.html", appointments=rows)
+
+    @app.route("/my/appointments/<int:appointment_id>/cancel",
+               methods=["POST"])
+    @role_required("patient")
+    def cancel_appointment(appointment_id):
+        record = patient_record(current_user()["id"])
+        conn = connect(db_path)
+        try:
+            appt = conn.execute(
+                "SELECT * FROM appointments WHERE id = ?",
+                (appointment_id,)).fetchone()
+            if (record is None or appt is None
+                    or appt["patient_id"] != record["id"]):
+                flash("That appointment is not available.", "warning")
+                return redirect(url_for("my_appointments"))
+            if appt["status"].lower() != "scheduled":
+                flash("That appointment can no longer be cancelled.",
+                      "warning")
+                return redirect(url_for("my_appointments"))
+            conn.execute(
+                "UPDATE appointments SET status = 'Cancelled' WHERE id = ?",
+                (appointment_id,))
+            conn.commit()
+        finally:
+            conn.close()
+        flash("Appointment cancelled.", "success")
+        return redirect(url_for("my_appointments"))
 
     @app.route("/analysis/ecg")
     @role_required("admin", "doctor")
@@ -251,9 +462,19 @@ def register_routes(app) -> None:
         me = current_user()
         conn = connect(db_path)
         try:
-            others = conn.execute(
-                "SELECT * FROM users WHERE id != ? ORDER BY display_name",
-                (me["id"],)).fetchall()
+            if me["role"] == "patient":
+                # Patients can reach the clinic team only, never other
+                # patients. Staff see every other account, including
+                # patients, so they can reply.
+                others = conn.execute(
+                    "SELECT * FROM users WHERE id != ?"
+                    " AND role IN ('admin', 'doctor', 'reception')"
+                    " ORDER BY display_name",
+                    (me["id"],)).fetchall()
+            else:
+                others = conn.execute(
+                    "SELECT * FROM users WHERE id != ? ORDER BY display_name",
+                    (me["id"],)).fetchall()
             conversations = []
             for other in others:
                 last = conn.execute(
@@ -281,7 +502,9 @@ def register_routes(app) -> None:
         try:
             other = conn.execute("SELECT * FROM users WHERE id = ?",
                                  (user_id,)).fetchone()
-            if other is None or other["id"] == me["id"]:
+            if (other is None or other["id"] == me["id"]
+                    or (me["role"] == "patient"
+                        and other["role"] == "patient")):
                 flash("That conversation is not available.", "warning")
                 return redirect(url_for("chat"))
             if request.method == "POST":

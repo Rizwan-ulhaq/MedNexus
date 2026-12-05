@@ -2,6 +2,26 @@
 {% block title %}Doctors — MedNexus{% endblock %}
 {% block content %}
 <h1>Doctors</h1>
+{% if user.role == 'patient' %}
+<section class="card">
+  <p>Have a question about your care? <a href="{{ url_for('chat') }}">Message the clinic team</a>
+     and we will reply as soon as we can. To see a doctor in person, book an
+     appointment with the doctor you choose.</p>
+</section>
+<section class="card">
+  <table>
+    <thead><tr><th>Name</th><th>Specialisation</th><th></th></tr></thead>
+    <tbody>
+    {% for d in doctors %}
+      <tr><td>{{ d.name }}</td><td>{{ d.specialisation }}</td>
+          <td><a class="btn" href="{{ url_for('book', doctor_id=d.id) }}">Book appointment</a></td></tr>
+    {% else %}
+      <tr><td colspan="3">No doctors recorded.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% else %}
 {% if user.role == 'admin' %}
 <section class="card">
   <h2>Add doctor</h2>
@@ -25,4 +45,5 @@
     </tbody>
   </table>
 </section>
+{% endif %}
 {% endblock %}

@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS patients (
     age INTEGER NOT NULL,
     sex TEXT NOT NULL,
     contact TEXT,
-    note TEXT
+    note TEXT,
+    user_id INTEGER REFERENCES users(id)
 );
 CREATE TABLE IF NOT EXISTS doctors (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -82,11 +83,25 @@ def connect(db_path: str) -> sqlite3.Connection:
     return conn
 
 
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Apply column additions that CREATE TABLE IF NOT EXISTS cannot make
+    on a database created by an earlier version of the schema."""
+    patient_columns = [row["name"] for row in
+                       conn.execute("PRAGMA table_info(patients)")]
+    if "user_id" not in patient_columns:
+        # Links a patient record to the user account the patient signs in
+        # with; records created by staff keep NULL.
+        conn.execute(
+            "ALTER TABLE patients ADD COLUMN user_id INTEGER REFERENCES users(id)")
+        conn.commit()
+
+
 def init_db(db_path: str) -> None:
     os.makedirs(os.path.dirname(db_path), exist_ok=True)
     conn = connect(db_path)
     try:
         conn.executescript(SCHEMA)
+        _migrate(conn)
         count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
         if count == 0:
             for username, password, role, display in SEED_USERS:
