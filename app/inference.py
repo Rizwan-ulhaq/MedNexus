@@ -138,7 +138,8 @@ def _load_imaging_model(task: str):
         num_heads=cfg["num_heads"], dropout=cfg["dropout"])
     model.load_state_dict(ckpt["state_dict"])
     model.eval()
-    bundle = {"model": model, "classes": ckpt["classes"]}
+    bundle = {"model": model, "classes": ckpt["classes"],
+              "input_shape": ckpt["input_shape"]}
     _CACHE[key] = bundle
     return bundle
 
@@ -177,4 +178,68 @@ def imaging_analysis(task: str, index: int = 0) -> dict | None:
     Image.fromarray(overlay).save(os.path.join(gen, f"imaging_{task}_overlay.png"))
     result["input_image"] = f"generated/imaging_{task}_input.png"
     result["overlay_image"] = f"generated/imaging_{task}_overlay.png"
+    return result
+
+
+def imaging_upload_analysis(task: str, image_bytes: bytes, out_dir: str) -> dict | None:
+    """Analyse an image supplied by a signed-in user.
+
+    The image is prepared exactly as the training pipeline prepared its
+    inputs (see ``ImagingDataset``): converted to a single grayscale
+    channel, resized to the input size recorded in the model artifact,
+    and scaled to [0, 1]. No other normalisation is applied. Rendered
+    figures are written to ``out_dir`` (the application instance folder,
+    outside the tracked project tree) and their file names are returned
+    as ``input_file`` and ``overlay_file``.
+
+    Returns None when the task's model artifact is unavailable, and
+    raises ValueError with a user-facing message when the file cannot be
+    read as a PNG or JPEG image.
+    """
+    bundle = _load_imaging_model(task)
+    if bundle is None:
+        return None
+    import io
+    import uuid
+
+    import torch
+    from PIL import Image
+
+    from mednexus.explain.gradcam import GradCAMPlusPlus, overlay_heatmap
+    from mednexus.predict import mc_predict
+
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as opened:
+            if opened.format not in ("PNG", "JPEG"):
+                raise ValueError("Please choose a PNG or JPEG image file.")
+            gray = opened.convert("L")
+    except ValueError:
+        raise
+    except Exception:
+        raise ValueError(
+            "The selected file could not be read as an image. "
+            "Please choose a PNG or JPEG image and try again.")
+
+    height, width = (int(bundle["input_shape"][0]), int(bundle["input_shape"][1]))
+    resampling = getattr(Image, "Resampling", Image)
+    gray = gray.resize((width, height), resampling.LANCZOS)
+    img = np.asarray(gray).astype(np.float32) / 255.0
+    tensor = torch.tensor(img[None, None], dtype=torch.float32)
+    result = mc_predict(bundle["model"], (tensor,), n_samples=30,
+                        class_names=bundle["classes"])
+
+    cam_tool = GradCAMPlusPlus(bundle["model"])
+    cam = cam_tool(tensor.clone().requires_grad_(True))
+    cam_tool.remove()
+    overlay = overlay_heatmap(img, cam)
+
+    os.makedirs(out_dir, exist_ok=True)
+    token = uuid.uuid4().hex[:12]
+    input_name = f"upload_{task}_{token}_input.png"
+    overlay_name = f"upload_{task}_{token}_overlay.png"
+    Image.fromarray((img * 255).astype(np.uint8)).save(
+        os.path.join(out_dir, input_name))
+    Image.fromarray(overlay).save(os.path.join(out_dir, overlay_name))
+    result["input_file"] = input_name
+    result["overlay_file"] = overlay_name
     return result

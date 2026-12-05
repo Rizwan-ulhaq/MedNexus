@@ -7,6 +7,44 @@
   <a href="{{ url_for('imaging_analysis', task=key) }}" class="{{ 'active' if key == task }}">{{ label }}</a>
   {% endfor %}
 </nav>
+<section class="card">
+  <h2>Analyse an uploaded image</h2>
+  <form method="post" action="{{ url_for('imaging_upload') }}" enctype="multipart/form-data">
+    <p>
+      <label for="upload-task">Modality</label>
+      <select id="upload-task" name="task">
+        {% for key, label in upload_tasks.items() %}
+        <option value="{{ key }}" {{ 'selected' if key == task }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </p>
+    <p>
+      <label for="upload-image">Upload an image</label>
+      <input id="upload-image" type="file" name="image" accept="image/png,image/jpeg">
+    </p>
+    <p><button class="btn" type="submit">Analyse</button></p>
+  </form>
+  {% if upload_result %}
+  <p class="verdict">Model assessment: <strong>{{ upload_result.predicted_class }}</strong>
+     &nbsp;·&nbsp; Confidence: <strong>{{ '%.1f'|format(upload_result.confidence * 100) }}%</strong></p>
+  <p>Uncertainty (predictive entropy): {{ '%.3f'|format(upload_result.uncertainty_entropy) }}.</p>
+  <div class="imgrow">
+    <figure><img src="{{ upload_result.input_image }}" alt="Uploaded image">
+      <figcaption>Uploaded image</figcaption></figure>
+    <figure><img src="{{ upload_result.overlay_image }}" alt="Grad-CAM++ overlay">
+      <figcaption>Grad-CAM++ overlay</figcaption></figure>
+  </div>
+  <h3>Class probabilities</h3>
+  <table>
+    <thead><tr><th>Category</th><th>Probability</th></tr></thead>
+    <tbody>
+    {% for name, prob in upload_result.probabilities.items() %}
+      <tr><td>{{ name }}</td><td>{{ '%.3f'|format(prob) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
 {% if result is none %}
 <section class="card">
   <p>The trained imaging model artifacts for this task are not available yet. Train the models first, then return to this page.</p>

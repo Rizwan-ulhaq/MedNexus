@@ -1,8 +1,10 @@
 """HTTP routes for the MedNexus web platform."""
 from __future__ import annotations
 
+import os
+
 from flask import (current_app, flash, redirect, render_template, request,
-                   session, url_for)
+                   send_from_directory, session, url_for)
 
 from . import inference
 from .auth import authenticate, current_user, login_required, role_required
@@ -14,6 +16,10 @@ IMAGING_TASKS = {
     "mri": "Brain MRI",
     "mra": "Brain MRA volume",
 }
+
+# Tasks that accept a single uploaded image. The MRA model consumes a
+# three-dimensional volume, so it is not part of the upload flow.
+UPLOAD_TASKS = {key: IMAGING_TASKS[key] for key in ("xray", "ct", "mri")}
 
 
 def register_routes(app) -> None:
@@ -161,4 +167,40 @@ def register_routes(app) -> None:
         index = request.args.get("index", default=0, type=int)
         result = inference.imaging_analysis(task, index)
         return render_template("imaging.html", result=result, task=task,
-                               task_label=IMAGING_TASKS[task], tasks=IMAGING_TASKS)
+                               task_label=IMAGING_TASKS[task], tasks=IMAGING_TASKS,
+                               upload_tasks=UPLOAD_TASKS)
+
+    @app.route("/analysis/imaging/upload", methods=["POST"])
+    @role_required("admin", "doctor")
+    def imaging_upload():
+        task = request.form.get("task", "xray")
+        if task not in UPLOAD_TASKS:
+            task = "xray"
+        upload = request.files.get("image")
+        if upload is None or upload.filename == "":
+            flash("Please choose an image file to upload.", "warning")
+            return redirect(url_for("imaging_analysis", task=task))
+        out_dir = os.path.join(current_app.instance_path, "generated")
+        try:
+            result = inference.imaging_upload_analysis(task, upload.read(), out_dir)
+        except ValueError as exc:
+            flash(str(exc), "danger")
+            return redirect(url_for("imaging_analysis", task=task))
+        if result is None:
+            flash("The trained imaging model for this task is not available yet.",
+                  "warning")
+            return redirect(url_for("imaging_analysis", task=task))
+        result["input_image"] = url_for("imaging_upload_figure",
+                                        name=result.pop("input_file"))
+        result["overlay_image"] = url_for("imaging_upload_figure",
+                                          name=result.pop("overlay_file"))
+        builtin = inference.imaging_analysis(task, 0)
+        return render_template("imaging.html", result=builtin, task=task,
+                               task_label=IMAGING_TASKS[task], tasks=IMAGING_TASKS,
+                               upload_tasks=UPLOAD_TASKS, upload_result=result)
+
+    @app.route("/analysis/imaging/upload/figure/<name>")
+    @role_required("admin", "doctor")
+    def imaging_upload_figure(name):
+        directory = os.path.join(current_app.instance_path, "generated")
+        return send_from_directory(directory, name)
