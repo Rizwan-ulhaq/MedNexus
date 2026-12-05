@@ -71,6 +71,21 @@ th { color: var(--muted); font-weight: 600; }
 }
 .btn:hover { background: var(--accent-dark); }
 
+.password-field { position: relative; display: block; margin-top: 0.25rem; }
+.password-field input { margin-top: 0; padding-right: 2.6rem; }
+.password-toggle {
+  position: absolute; top: 50%; right: 0.4rem; transform: translateY(-50%);
+  display: flex; align-items: center; justify-content: center;
+  padding: 0.25rem; background: none; border: none; border-radius: 4px;
+  cursor: pointer; color: var(--muted);
+}
+.password-toggle:hover { color: var(--accent); }
+.password-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.password-toggle svg { display: block; width: 20px; height: 20px; }
+.password-toggle .icon-eye-off { display: none; }
+.password-toggle[aria-pressed="true"] .icon-eye { display: none; }
+.password-toggle[aria-pressed="true"] .icon-eye-off { display: block; }
+
 .flash { padding: 0.7rem 1rem; border-radius: 6px; margin-bottom: 1rem; font-size: 0.93rem; }
 .flash-success { background: #e0f2e9; color: #14532d; }
 .flash-danger { background: #fde8e8; color: #7f1d1d; }
