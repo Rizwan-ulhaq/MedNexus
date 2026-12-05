@@ -21,6 +21,9 @@ def authenticate(db_path: str, username: str, password: str):
             (normalised,)).fetchone()
     finally:
         conn.close()
+    if row is not None and row["role"] == "assistant":
+        # The automated assistant account can never sign in.
+        return None
     if row and check_password_hash(row["password_hash"], password):
         return row
     return None

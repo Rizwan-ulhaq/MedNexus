@@ -8,7 +8,7 @@
     <tbody>
     {% for c in conversations %}
       <tr>
-        <td><a href="{{ url_for('chat_thread', user_id=c.user.id) }}">{{ c.user.display_name }}</a></td>
+        <td><a href="{{ url_for('chat_thread', user_id=c.user.id) }}">{{ c.user.display_name }}</a>{% if c.user.role == 'assistant' %} <span class="muted">Automated — instant replies</span>{% endif %}</td>
         <td>{{ c.user.role }}</td>
         <td>
           {% if c.last %}

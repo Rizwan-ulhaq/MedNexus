@@ -3,9 +3,12 @@ and appointments. Uses the standard library sqlite3 module."""
 from __future__ import annotations
 
 import os
+import secrets
 import sqlite3
 
 from werkzeug.security import generate_password_hash
+
+from .assistant import ASSISTANT_DISPLAY_NAME, ASSISTANT_USERNAME
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -96,6 +99,27 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.commit()
 
 
+def _ensure_assistant(conn: sqlite3.Connection) -> None:
+    """Create the automated assistant account if it is missing.
+
+    Runs on every startup so existing databases gain the account too. The
+    stored password is a hash of a random token that is never recorded,
+    and sign-in refuses the assistant role outright, so the account can
+    never be signed in to — it only sends automated chat replies.
+    """
+    row = conn.execute(
+        "SELECT id FROM users WHERE username = ?",
+        (ASSISTANT_USERNAME,)).fetchone()
+    if row is None:
+        conn.execute(
+            "INSERT INTO users (username, password_hash, role, display_name)"
+            " VALUES (?, ?, 'assistant', ?)",
+            (ASSISTANT_USERNAME,
+             generate_password_hash(secrets.token_hex(32)),
+             ASSISTANT_DISPLAY_NAME))
+        conn.commit()
+
+
 def init_db(db_path: str) -> None:
     os.makedirs(os.path.dirname(db_path), exist_ok=True)
     conn = connect(db_path)
@@ -124,5 +148,6 @@ def init_db(db_path: str) -> None:
                 SEED_APPOINTMENTS,
             )
             conn.commit()
+        _ensure_assistant(conn)
     finally:
         conn.close()

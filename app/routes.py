@@ -9,6 +9,7 @@ from flask import (current_app, flash, redirect, render_template, request,
 from werkzeug.security import generate_password_hash
 
 from . import inference
+from .assistant import generate_reply
 from .auth import authenticate, current_user, login_required, role_required
 from .db import connect
 
@@ -463,17 +464,19 @@ def register_routes(app) -> None:
         conn = connect(db_path)
         try:
             if me["role"] == "patient":
-                # Patients can reach the clinic team only, never other
-                # patients. Staff see every other account, including
-                # patients, so they can reply.
+                # Patients can reach the automated assistant and the clinic
+                # team only, never other patients. Staff see every other
+                # account except the assistant, including patients, so
+                # they can reply.
                 others = conn.execute(
                     "SELECT * FROM users WHERE id != ?"
-                    " AND role IN ('admin', 'doctor', 'reception')"
+                    " AND role IN ('assistant', 'admin', 'doctor', 'reception')"
                     " ORDER BY display_name",
                     (me["id"],)).fetchall()
             else:
                 others = conn.execute(
-                    "SELECT * FROM users WHERE id != ? ORDER BY display_name",
+                    "SELECT * FROM users WHERE id != ?"
+                    " AND role != 'assistant' ORDER BY display_name",
                     (me["id"],)).fetchall()
             conversations = []
             for other in others:
@@ -490,6 +493,10 @@ def register_routes(app) -> None:
                     (other["id"], me["id"])).fetchone()[0]
                 conversations.append(
                     {"user": other, "last": last, "unread": unread})
+            if me["role"] == "patient":
+                # The assistant always heads the patient's list.
+                conversations.sort(
+                    key=lambda c: c["user"]["role"] != "assistant")
         finally:
             conn.close()
         return render_template("chat.html", conversations=conversations)
@@ -504,7 +511,9 @@ def register_routes(app) -> None:
                                  (user_id,)).fetchone()
             if (other is None or other["id"] == me["id"]
                     or (me["role"] == "patient"
-                        and other["role"] == "patient")):
+                        and other["role"] == "patient")
+                    or (other["role"] == "assistant"
+                        and me["role"] != "patient")):
                 flash("That conversation is not available.", "warning")
                 return redirect(url_for("chat"))
             if request.method == "POST":
@@ -516,6 +525,15 @@ def register_routes(app) -> None:
                     "INSERT INTO messages (sender_id, recipient_id, body)"
                     " VALUES (?, ?, ?)",
                     (me["id"], user_id, body))
+                if other["role"] == "assistant" and me["role"] == "patient":
+                    # The assistant answers instantly, from live data,
+                    # inside the same request. Staff threads never get an
+                    # automated reply.
+                    reply = generate_reply(conn, me, body)
+                    conn.execute(
+                        "INSERT INTO messages (sender_id, recipient_id,"
+                        " body) VALUES (?, ?, ?)",
+                        (user_id, me["id"], reply))
                 conn.commit()
                 return redirect(url_for("chat_thread", user_id=user_id))
             conn.execute(
