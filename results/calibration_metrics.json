@@ -1,0 +1,171 @@
+{
+  "ecg": {
+    "classes": [
+      "Conduction Disturbance",
+      "Hypertrophy",
+      "Myocardial Infarction",
+      "Normal",
+      "ST/T Change"
+    ],
+    "n_validation": 599,
+    "n_test": 1200,
+    "temperature": 1.1806,
+    "accuracy_before": 0.73,
+    "accuracy_after": 0.73,
+    "ece_before": 0.08087405793368814,
+    "ece_after": 0.04171201607397938,
+    "brier_before": 0.41816870337305645,
+    "brier_after": 0.41167232800370146,
+    "nll_before": 0.8834846296256872,
+    "nll_after": 0.8550754549087863,
+    "conformal": {
+      "0.90": {
+        "target_coverage": 0.9,
+        "cutoff": 0.10453370124439798,
+        "empirical_coverage": 0.855,
+        "average_set_size": 1.7366666666666666
+      },
+      "0.95": {
+        "target_coverage": 0.95,
+        "cutoff": 0.03961314351991063,
+        "empirical_coverage": 0.9391666666666667,
+        "average_set_size": 2.8466666666666667
+      }
+    }
+  },
+  "xray": {
+    "classes": [
+      "normal",
+      "pneumonia"
+    ],
+    "n_validation": 524,
+    "n_test": 624,
+    "temperature": 1.267,
+    "accuracy_before": 0.8253205128205128,
+    "accuracy_after": 0.8253205128205128,
+    "ece_before": 0.12215878986395325,
+    "ece_after": 0.10680095329692002,
+    "brier_before": 0.28840368468414784,
+    "brier_after": 0.27649983025659824,
+    "nll_before": 0.5964084030490524,
+    "nll_after": 0.5042005909965216,
+    "conformal": {
+      "0.90": {
+        "target_coverage": 0.9,
+        "cutoff": 0.7719897024245431,
+        "empirical_coverage": 0.8253205128205128,
+        "average_set_size": 1.0
+      },
+      "0.95": {
+        "target_coverage": 0.95,
+        "cutoff": 0.5655297152155876,
+        "empirical_coverage": 0.8253205128205128,
+        "average_set_size": 1.0
+      }
+    }
+  },
+  "ct": {
+    "classes": [
+      "bladder",
+      "femur-left",
+      "femur-right",
+      "heart",
+      "kidney-left",
+      "kidney-right",
+      "liver",
+      "lung-left",
+      "lung-right",
+      "pancreas",
+      "spleen"
+    ],
+    "n_validation": 1000,
+    "n_test": 2000,
+    "temperature": 0.985,
+    "accuracy_before": 0.8235,
+    "accuracy_after": 0.8235,
+    "ece_before": 0.056013669058680576,
+    "ece_after": 0.05797172733822501,
+    "brier_before": 0.25547636094328674,
+    "brier_after": 0.25608632467356185,
+    "nll_before": 0.538447416830007,
+    "nll_after": 0.5412654434171492,
+    "conformal": {
+      "0.90": {
+        "target_coverage": 0.9,
+        "cutoff": 0.5850344086332888,
+        "empirical_coverage": 0.8235,
+        "average_set_size": 1.0
+      },
+      "0.95": {
+        "target_coverage": 0.95,
+        "cutoff": 0.2924611054413082,
+        "empirical_coverage": 0.864,
+        "average_set_size": 1.1055
+      }
+    }
+  },
+  "mri": {
+    "classes": [
+      "Glioma",
+      "Meningioma",
+      "No Tumour",
+      "Pituitary Tumour"
+    ],
+    "n_validation": 200,
+    "n_test": 600,
+    "temperature": 0.8788,
+    "accuracy_before": 0.7083333333333334,
+    "accuracy_after": 0.7083333333333334,
+    "ece_before": 0.05711767092347147,
+    "ece_after": 0.07930597188355823,
+    "brier_before": 0.42653491994953546,
+    "brier_after": 0.4297991808161856,
+    "nll_before": 0.857314498262823,
+    "nll_after": 0.8898247715241202,
+    "conformal": {
+      "0.90": {
+        "target_coverage": 0.9,
+        "cutoff": 0.18980089782361875,
+        "empirical_coverage": 0.8416666666666667,
+        "average_set_size": 1.4516666666666667
+      },
+      "0.95": {
+        "target_coverage": 0.95,
+        "cutoff": 0.07052071690990203,
+        "empirical_coverage": 0.9066666666666666,
+        "average_set_size": 1.9416666666666667
+      }
+    }
+  },
+  "mra": {
+    "classes": [
+      "vessel",
+      "aneurysm"
+    ],
+    "n_validation": 191,
+    "n_test": 382,
+    "temperature": 1.0893,
+    "accuracy_before": 0.887434554973822,
+    "accuracy_after": 0.887434554973822,
+    "ece_before": 0.019848548148939174,
+    "ece_after": 0.002768068114824167,
+    "brier_before": 0.19753859144752864,
+    "brier_after": 0.19669939929078792,
+    "nll_before": 0.34531826442101965,
+    "nll_after": 0.3440464075887831,
+    "conformal": {
+      "0.90": {
+        "target_coverage": 0.9,
+        "cutoff": 0.12729020057538876,
+        "empirical_coverage": 0.9136125654450262,
+        "average_set_size": 1.1099476439790577
+      },
+      "0.95": {
+        "target_coverage": 0.95,
+        "cutoff": 0.11509499144275304,
+        "empirical_coverage": 0.9607329842931938,
+        "average_set_size": 1.387434554973822
+      }
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "ecg": {
+    "temperature": 1.1806,
+    "conformal_cutoffs": {
+      "0.90": 0.10453370124439798,
+      "0.95": 0.03961314351991063
+    },
+    "classes": [
+      "Conduction Disturbance",
+      "Hypertrophy",
+      "Myocardial Infarction",
+      "Normal",
+      "ST/T Change"
+    ]
+  },
+  "xray": {
+    "temperature": 1.267,
+    "conformal_cutoffs": {
+      "0.90": 0.7719897024245431,
+      "0.95": 0.5655297152155876
+    },
+    "classes": [
+      "normal",
+      "pneumonia"
+    ]
+  },
+  "ct": {
+    "temperature": 0.985,
+    "conformal_cutoffs": {
+      "0.90": 0.5850344086332888,
+      "0.95": 0.2924611054413082
+    },
+    "classes": [
+      "bladder",
+      "femur-left",
+      "femur-right",
+      "heart",
+      "kidney-left",
+      "kidney-right",
+      "liver",
+      "lung-left",
+      "lung-right",
+      "pancreas",
+      "spleen"
+    ]
+  },
+  "mri": {
+    "temperature": 0.8788,
+    "conformal_cutoffs": {
+      "0.90": 0.18980089782361875,
+      "0.95": 0.07052071690990203
+    },
+    "classes": [
+      "Glioma",
+      "Meningioma",
+      "No Tumour",
+      "Pituitary Tumour"
+    ]
+  },
+  "mra": {
+    "temperature": 1.0893,
+    "conformal_cutoffs": {
+      "0.90": 0.12729020057538876,
+      "0.95": 0.11509499144275304
+    },
+    "classes": [
+      "vessel",
+      "aneurysm"
+    ]
+  }
+}
