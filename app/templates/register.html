@@ -1,37 +1,40 @@
 {% extends "base.html" %}
 {% block title %}Create an account — MedNexus{% endblock %}
 {% block content %}
-<section class="card narrow">
-  <h1>Create a patient account</h1>
-  <p>An account lets you message the clinic team with your questions, see
-     our doctors, and book an appointment with the doctor you choose.</p>
-  <form method="post" class="form">
-    <label>Full name
-      <input type="text" name="name" required autocomplete="name">
-    </label>
-    <label>Age
-      <input type="number" name="age" min="0" max="120" required>
-    </label>
-    <label>Sex
-      <select name="sex"><option value="M">M</option><option value="F">F</option></select>
-    </label>
-    <label>Contact
-      <input type="text" name="contact" autocomplete="email">
-    </label>
-    <label>Username
-      <input type="text" name="username" required autocomplete="username">
-    </label>
-    <label>Password
-      <span class="password-field">
-        <input type="password" name="password" required autocomplete="new-password">
-        <button type="button" class="password-toggle" aria-label="Show password" aria-pressed="false">
-          <svg class="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-          <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-        </button>
-      </span>
-    </label>
-    <button type="submit" class="btn">Create account</button>
-  </form>
-  <p class="muted">Already have an account? <a href="{{ url_for('login') }}">Sign in</a></p>
-</section>
+<div class="auth-wrap">
+  {% include "_auth_panel.html" %}
+  <div class="auth-main">
+    <h1>Create a patient account</h1>
+    <p>An account lets you message the clinic team with your questions, see
+       our doctors, and book an appointment with the doctor you choose.</p>
+    <form method="post" class="form">
+      <label>Full name
+        <input type="text" name="name" required autocomplete="name">
+      </label>
+      <label>Age
+        <input type="number" name="age" min="0" max="120" required>
+      </label>
+      <label>Sex
+        <select name="sex"><option value="M">M</option><option value="F">F</option></select>
+      </label>
+      <label>Contact
+        <input type="text" name="contact" autocomplete="email">
+      </label>
+      <label>Username
+        <input type="text" name="username" required autocomplete="username">
+      </label>
+      <label>Password
+        <span class="password-field">
+          <input type="password" name="password" required autocomplete="new-password">
+          <button type="button" class="password-toggle" aria-label="Show password" aria-pressed="false">
+            <svg class="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+          </button>
+        </span>
+      </label>
+      <button type="submit" class="btn">Create account</button>
+    </form>
+    <p class="muted">Already have an account? <a href="{{ url_for('login') }}">Sign in</a></p>
+  </div>
+</div>
 {% endblock %}
