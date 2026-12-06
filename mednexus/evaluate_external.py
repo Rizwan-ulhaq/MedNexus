@@ -575,7 +575,20 @@ def main(data_dir: str | None = None) -> dict:
         if modality == "ecg":
             reference = ecg_internal
         elif modality in internal:
-            reference = internal[modality].get("hybrid_cnn_transformer", {})
+            # The internal reference is the deployed model's own test
+            # entry, identified by the architecture recorded in its
+            # checkpoint (the hybrid unless an ``arch`` field says
+            # otherwise).
+            key = "hybrid_cnn_transformer"
+            try:
+                ckpt = torch.load(os.path.join(
+                    artifacts_dir(), f"imaging_{modality}_hybrid.pt"),
+                    map_location="cpu", weights_only=False)
+                if ckpt.get("arch") == "resnet18":
+                    key = "resnet18"
+            except Exception:
+                pass
+            reference = internal[modality].get(key, {})
         if reference and reference.get("accuracy") is not None:
             entry["internal_test_accuracy"] = reference["accuracy"]
             entry["internal_test_macro_f1"] = reference.get("macro_f1")

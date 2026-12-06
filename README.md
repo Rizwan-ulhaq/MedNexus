@@ -113,8 +113,8 @@ Cross-validation (3-fold, training split): logistic regression
 | Chest X-ray | ResNet-18 | 0.859 | 0.834 | 0.966 | 624 |
 | Abdominal CT (11 classes) | Hybrid CNN-Transformer | 0.824 | 0.819 | 0.981 | 2000 |
 | Abdominal CT (11 classes) | ResNet-18 | 0.856 | 0.853 | 0.985 | 2000 |
-| Brain MRI (4 classes) | Hybrid CNN-Transformer | 0.707 | 0.699 | 0.876 | 600 |
-| Brain MRI (4 classes) | ResNet-18 | 0.798 | 0.792 | 0.936 | 600 |
+| Brain MRI (4 classes) | Hybrid CNN-Transformer | 0.795 | 0.787 | 0.934 | 600 |
+| Brain MRI (4 classes) | ResNet-18 | 0.905 | 0.903 | 0.976 | 600 |
 | Brain MRA volumes | Hybrid CNN-Transformer | 0.887 | 0.470 | 0.702 | 382 |
 | Brain MRA volumes | Compact CNN | 0.887 | 0.470 | 0.762 | 382 |
 
@@ -135,20 +135,22 @@ error, 15 bins):
 | ECG | 1.18 | 0.081 | 0.042 | 0.855 (1.74) | 0.939 (2.85) |
 | Chest X-ray | 1.27 | 0.122 | 0.107 | 0.825 (1.00) | 0.825 (1.00) |
 | Abdominal CT | 0.99 | 0.056 | 0.058 | 0.824 (1.00) | 0.864 (1.11) |
-| Brain MRI | 0.88 | 0.057 | 0.079 | 0.842 (1.45) | 0.907 (1.94) |
+| Brain MRI | 1.29 | 0.071 | 0.061 | 0.905 (1.00) | 0.905 (1.00) |
 | Brain MRA volumes | 1.09 | 0.020 | 0.003 | 0.914 (1.11) | 0.961 (1.39) |
 
 Temperature scaling improves calibration where the models are
-overconfident (ECG, chest X-ray, MRA). It is close to neutral for CT,
-whose fitted temperature is near 1, and it does not transfer for brain
-MRI, where the fitted temperature makes test calibration worse: the
-validation and test partitions of that task differ enough that a
-single scalar fitted on one does not describe the other. Conformal
-coverage likewise falls short of its targets on the tasks whose
-validation and test splits come from different partitions or folds —
-the split-conformal guarantee assumes exchangeability between the
+overconfident (ECG, chest X-ray, MRA); for the deployed brain MRI
+model it reduces test ECE from 0.071 to 0.061 and negative
+log-likelihood from 0.569 to 0.460. It is close to neutral for CT,
+whose fitted temperature is near 1. Conformal coverage likewise
+falls short of its targets on several tasks whose validation and
+test splits come from different partitions or folds — the
+split-conformal guarantee assumes exchangeability between the
 calibration and evaluation data, and the shortfall measures how far
-that assumption is from holding here. Full per-modality detail,
+that assumption is from holding here. The deployed MRI model's
+prediction sets are singletons at both target levels, so its
+coverage equals its accuracy (0.905): on target at 90%, short at
+95%. Full per-modality detail,
 including Brier score and negative log-likelihood before and after
 scaling, is recorded in `results/calibration_metrics.json`, with
 reliability diagrams in `results/reliability_<task>.png`.
@@ -167,14 +169,21 @@ External evaluation (current models):
 |---|---|---|---|---|
 | ECG | 0.522 | 0.300 | 0.729 | 479 |
 | Chest X-ray | 0.298 | 0.256 | 0.824 | 564 |
-| Brain MRI | 0.615 | 0.595 | 0.707 | 800 |
+| Brain MRI | 0.964 | 0.963 | 0.905 | 800 |
 | Abdominal CT | — | — | 0.824 | not available |
 
-Every model performs worse outside its training distribution, by
-very different amounts. The brain MRI model transfers best (−0.09
-accuracy, on a class-balanced external set of 200 per category after
-exact- and near-duplicate removal against the internal test split).
-The ECG model drops by 0.21: the external records come from a
+Performance outside the training distribution falls sharply for
+the ECG and chest X-ray models. The brain MRI model is the
+exception: the deployed model scores higher on the external
+collection (0.964) than on its own test split (0.905), on a
+class-balanced external set of 200 per category after exact- and
+near-duplicate removal against the internal test split. That
+direction of difference indicates the external collection sits
+closer to the model's training distribution than the internal test
+partition does, and residual overlap from shared upstream sources
+cannot be fully excluded — the figure is a consistency check, not
+evidence of robustness to a genuinely new distribution. The ECG
+model drops by 0.21: the external records come from a
 different recording population and equipment generation, and one of
 the five platform categories has no counterpart in that collection,
 so four categories were evaluated. The chest X-ray model drops the
@@ -196,21 +205,24 @@ accuracy in the first column):
 |---|---|---|---|---|---|---|
 | Chest X-ray | 0.824 | 0.627 | 0.766 | 0.571 | 0.383 | 0.673 |
 | Abdominal CT | 0.824 | 0.285 | 0.665 | 0.811 | 0.687 | 0.296 |
-| Brain MRI | 0.707 | 0.430 | 0.558 | 0.253 | 0.250 | 0.548 |
+| Brain MRI | 0.905 | 0.770 | 0.872 | 0.785 | 0.262 | 0.767 |
 | Brain MRA volumes | 0.887 | 0.887 | 0.887 | 0.887 | 0.887 | 0.887 |
 
 Two mitigations were measured on every shifted set. Per-image
 intensity normalisation, matched to the training distribution,
 recovers most of the intensity-scaling loss where that shift family
-is concerned (chest X-ray 0.627 → 0.811; brain MRI 0.430 → 0.540;
+is concerned (chest X-ray 0.627 → 0.811; brain MRI 0.770 → 0.867;
 CT darkening 0.285 → 0.404), but it degrades CT under brightening
 and under noise (0.811 → 0.356 at σ=0.05), where per-image rescaling
 amplifies the noise in low-contrast slices, and it does not help
-against noise or blur on any task. Test-time augmentation by
-horizontal flip changes accuracy by about 0.01 or less in nearly
-every condition — no meaningful recovery. Gaussian noise is the most
-damaging shift overall: at σ=0.10 the brain MRI model falls to
-chance (0.250 across four categories). The MRA row is flat because
+against noise on any task — for the brain MRI model it is harmful
+under moderate noise (0.785 → 0.577). Against blur it is neutral
+to harmful, apart from a marginal gain for the MRI model
+(0.767 → 0.787). Test-time augmentation by horizontal flip
+changes accuracy by about 0.01 or less in nearly every condition
+— no meaningful recovery. Gaussian noise is the most damaging
+shift overall: at σ=0.10 the brain MRI model falls close to
+chance (0.262 accuracy, macro F1 0.124 across four categories). The MRA row is flat because
 that model's predictions resolve to the majority category under all
 conditions, as noted in the limitations; its accuracy under shift
 carries no information.
@@ -287,6 +299,10 @@ Seeded platform accounts (change before any real use):
   number of epochs on CPU hardware; the ResNet-18 baseline outperforms
   it on the planar tasks reported here. The comparison is reported as
   measured.
+- For brain MRI the ResNet-18 is the deployed model, trained on the
+  full training partition and selected over the hybrid on validation
+  macro F1. Its weakest category is glioma (recall 0.76), where
+  confusion with meningioma persists.
 - The volumetric MRA task is heavily imbalanced (150 positive training
   volumes against 1185 negative). Training uses inverse-frequency
   class-weighted loss, which improves the ranking quality (AUC), but

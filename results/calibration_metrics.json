@@ -111,29 +111,29 @@
       "No Tumour",
       "Pituitary Tumour"
     ],
-    "n_validation": 200,
+    "n_validation": 400,
     "n_test": 600,
-    "temperature": 0.8788,
-    "accuracy_before": 0.7083333333333334,
-    "accuracy_after": 0.7083333333333334,
-    "ece_before": 0.05711767092347147,
-    "ece_after": 0.07930597188355823,
-    "brier_before": 0.42653491994953546,
-    "brier_after": 0.4297991808161856,
-    "nll_before": 0.857314498262823,
-    "nll_after": 0.8898247715241202,
+    "temperature": 1.2881,
+    "accuracy_before": 0.905,
+    "accuracy_after": 0.905,
+    "ece_before": 0.07144671400388079,
+    "ece_after": 0.06117000266773423,
+    "brier_before": 0.16373824374358137,
+    "brier_after": 0.15805911792854982,
+    "nll_before": 0.5691431698921218,
+    "nll_after": 0.46010138223916575,
     "conformal": {
       "0.90": {
         "target_coverage": 0.9,
-        "cutoff": 0.18980089782361875,
-        "empirical_coverage": 0.8416666666666667,
-        "average_set_size": 1.4516666666666667
+        "cutoff": 0.9394119522440536,
+        "empirical_coverage": 0.905,
+        "average_set_size": 1.0
       },
       "0.95": {
         "target_coverage": 0.95,
-        "cutoff": 0.07052071690990203,
-        "empirical_coverage": 0.9066666666666666,
-        "average_set_size": 1.9416666666666667
+        "cutoff": 0.7231212704936482,
+        "empirical_coverage": 0.905,
+        "average_set_size": 1.0
       }
     }
   },

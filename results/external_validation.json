@@ -25,12 +25,12 @@
         "No Tumour": 200,
         "Pituitary Tumour": 200
       },
-      "accuracy": 0.615,
-      "macro_f1": 0.5954169086534066,
+      "accuracy": 0.96375,
+      "macro_f1": 0.9631569878368053,
       "n": 800,
-      "internal_test_accuracy": 0.7066666666666667,
-      "internal_test_macro_f1": 0.6990079506409822,
-      "accuracy_change": -0.0917
+      "internal_test_accuracy": 0.905,
+      "internal_test_macro_f1": 0.9029297811821788,
+      "accuracy_change": 0.0587
     },
     "ct": {
       "status": "not available",
@@ -247,93 +247,93 @@
     "mri": {
       "n_test": 600,
       "clean": {
-        "accuracy": 0.7066666666666667,
-        "macro_f1": 0.6990079506409822,
+        "accuracy": 0.905,
+        "macro_f1": 0.9029297811821788,
         "n": 600
       },
       "shifts": {
         "intensity_scale_down": {
           "shifted": {
-            "accuracy": 0.43,
-            "macro_f1": 0.3902584469739657,
+            "accuracy": 0.77,
+            "macro_f1": 0.7609634208084712,
             "n": 600
           },
           "with_intensity_normalisation": {
-            "accuracy": 0.54,
-            "macro_f1": 0.46263405496017507,
+            "accuracy": 0.8666666666666667,
+            "macro_f1": 0.859578767603253,
             "n": 600
           },
           "with_test_time_augmentation": {
-            "accuracy": 0.43,
-            "macro_f1": 0.39183734504322243,
+            "accuracy": 0.7733333333333333,
+            "macro_f1": 0.7645763423101937,
             "n": 600
           }
         },
         "intensity_scale_up": {
           "shifted": {
-            "accuracy": 0.5583333333333333,
-            "macro_f1": 0.5180622694300231,
+            "accuracy": 0.8716666666666667,
+            "macro_f1": 0.8681880062623375,
             "n": 600
           },
           "with_intensity_normalisation": {
-            "accuracy": 0.5383333333333333,
-            "macro_f1": 0.4611729306327561,
+            "accuracy": 0.8683333333333333,
+            "macro_f1": 0.8611319769818117,
             "n": 600
           },
           "with_test_time_augmentation": {
-            "accuracy": 0.555,
-            "macro_f1": 0.5137146550598084,
+            "accuracy": 0.8716666666666667,
+            "macro_f1": 0.8683155095796605,
             "n": 600
           }
         },
         "gaussian_noise_moderate": {
           "shifted": {
-            "accuracy": 0.25333333333333335,
-            "macro_f1": 0.10700233838805903,
+            "accuracy": 0.785,
+            "macro_f1": 0.7785639639739808,
             "n": 600
           },
           "with_intensity_normalisation": {
-            "accuracy": 0.25333333333333335,
-            "macro_f1": 0.11001026559147402,
+            "accuracy": 0.5766666666666667,
+            "macro_f1": 0.5712451431897178,
             "n": 600
           },
           "with_test_time_augmentation": {
-            "accuracy": 0.25166666666666665,
-            "macro_f1": 0.1035568533633549,
+            "accuracy": 0.7916666666666666,
+            "macro_f1": 0.7851922627717414,
             "n": 600
           }
         },
         "gaussian_noise_strong": {
           "shifted": {
-            "accuracy": 0.25,
-            "macro_f1": 0.1,
+            "accuracy": 0.26166666666666666,
+            "macro_f1": 0.12351317494908302,
             "n": 600
           },
           "with_intensity_normalisation": {
-            "accuracy": 0.25,
-            "macro_f1": 0.1,
+            "accuracy": 0.25666666666666665,
+            "macro_f1": 0.11372265895800275,
             "n": 600
           },
           "with_test_time_augmentation": {
-            "accuracy": 0.25,
-            "macro_f1": 0.1,
+            "accuracy": 0.2633333333333333,
+            "macro_f1": 0.12633321846712445,
             "n": 600
           }
         },
         "downscale_upscale": {
           "shifted": {
-            "accuracy": 0.5483333333333333,
-            "macro_f1": 0.5391327342663942,
+            "accuracy": 0.7666666666666667,
+            "macro_f1": 0.7568392765620658,
             "n": 600
           },
           "with_intensity_normalisation": {
-            "accuracy": 0.36333333333333334,
-            "macro_f1": 0.2957227924139206,
+            "accuracy": 0.7866666666666666,
+            "macro_f1": 0.7729370578554207,
             "n": 600
           },
           "with_test_time_augmentation": {
-            "accuracy": 0.5283333333333333,
-            "macro_f1": 0.5181525055135083,
+            "accuracy": 0.7666666666666667,
+            "macro_f1": 0.7583527951386808,
             "n": 600
           }
         }

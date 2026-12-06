@@ -67,23 +67,24 @@
     ],
     "spatial_dims": 2,
     "split_sizes": {
-      "train": 1400,
-      "val": 200,
+      "train": 5179,
+      "val": 400,
       "test": 600
     },
     "hybrid_cnn_transformer": {
-      "accuracy": 0.7066666666666667,
-      "macro_f1": 0.6990079506409822,
+      "accuracy": 0.795,
+      "macro_f1": 0.7869079712720011,
       "n_test": 600,
-      "macro_auc": 0.8759037037037037
+      "macro_auc": 0.933862962962963
     },
     "resnet18": {
-      "accuracy": 0.7983333333333333,
-      "macro_f1": 0.791810108588864,
+      "accuracy": 0.905,
+      "macro_f1": 0.9029297811821788,
       "n_test": 600,
-      "macro_auc": 0.9357037037037037
+      "macro_auc": 0.9759074074074073
     },
-    "seconds": 378.3
+    "note": "Deployed model: ResNet-18 \u2014 the artifact the platform loads. Both models were trained on the full training partition with identical augmentation and selected on validation macro F1; the deployed model's weakest category is glioma (recall 0.76).",
+    "seconds": 8066.5
   },
   "mra": {
     "classes": [

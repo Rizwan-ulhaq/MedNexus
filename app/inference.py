@@ -205,18 +205,22 @@ def _load_imaging_model(task: str):
         return _CACHE[key]
     import torch
 
-    from mednexus.models.imaging import HybridImagingNet
+    from mednexus.models.imaging import HybridImagingNet, resnet_baseline
 
     path = os.path.join(artifacts_dir(), f"imaging_{task}_hybrid.pt")
     if not os.path.exists(path):
         _CACHE[key] = None
         return None
     ckpt = torch.load(path, map_location="cpu", weights_only=False)
-    cfg = ckpt["config"]
-    model = HybridImagingNet(
-        ckpt["spatial_dims"], tuple(ckpt["input_shape"]), len(ckpt["classes"]),
-        embed_dim=cfg["embed_dim"], depth=cfg["depth"],
-        num_heads=cfg["num_heads"], dropout=cfg["dropout"])
+    if ckpt.get("arch") == "resnet18":
+        model = resnet_baseline(len(ckpt["classes"]))
+    else:
+        cfg = ckpt["config"]
+        model = HybridImagingNet(
+            ckpt["spatial_dims"], tuple(ckpt["input_shape"]),
+            len(ckpt["classes"]), embed_dim=cfg["embed_dim"],
+            depth=cfg["depth"], num_heads=cfg["num_heads"],
+            dropout=cfg["dropout"])
     model.load_state_dict(ckpt["state_dict"])
     model.eval()
     bundle = {"model": model, "classes": ckpt["classes"],
