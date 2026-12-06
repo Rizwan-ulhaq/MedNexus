@@ -67,6 +67,22 @@ the training records. Clients train locally and share weight updates
 only; a FedAvg strategy aggregates them. The federated model is
 evaluated on the same held-out test split as the centralised models.
 
+**Analysis records** (`app/`) — any assessment shown on an analysis
+page can be saved to a patient's record with the model identifier,
+full probability distribution and figure. A clinician then records
+agreement or disagreement with an optional note; per-modality
+agreement statistics are reported on the records page, and patients
+see their own saved assessments under My Reports.
+
+**Calibration and robustness evaluation** (`mednexus/calibration.py`,
+`mednexus/evaluate_calibration.py`, `mednexus/evaluate_external.py`) —
+temperature scaling and split-conformal prediction sets fitted on
+validation data, external evaluation on independently obtained
+collections, and a controlled domain-shift study with mitigation
+measurements. Outputs land in `results/`; the fitted calibration
+parameters are stored in `artifacts/calibration.json` and applied by
+the analysis pages when present.
+
 ## Evaluation
 
 All results below are measured on held-out test splits with
@@ -102,6 +118,103 @@ Cross-validation (3-fold, training split): logistic regression
 | Brain MRA volumes | Hybrid CNN-Transformer | 0.887 | 0.470 | 0.702 | 382 |
 | Brain MRA volumes | Compact CNN | 0.887 | 0.470 | 0.762 | 382 |
 
+### Calibration and uncertainty
+
+Confidence values are only useful if they mean what they say, so every
+model is also evaluated for calibration. A temperature fitted on the
+validation split is applied to the Monte Carlo mean probabilities, and
+split-conformal prediction sets are derived at 90% and 95% target
+coverage. Accuracy is unchanged by temperature scaling. The analysis
+pages show the calibrated confidence alongside the original estimate,
+and the prediction set when it contains more than one category.
+Measured on the held-out test splits (ECE = expected calibration
+error, 15 bins):
+
+| Modality | Temperature | ECE before | ECE after | 90% conformal: coverage (mean set size) | 95% conformal: coverage (mean set size) |
+|---|---|---|---|---|---|
+| ECG | 1.18 | 0.081 | 0.042 | 0.855 (1.74) | 0.939 (2.85) |
+| Chest X-ray | 1.27 | 0.122 | 0.107 | 0.825 (1.00) | 0.825 (1.00) |
+| Abdominal CT | 0.99 | 0.056 | 0.058 | 0.824 (1.00) | 0.864 (1.11) |
+| Brain MRI | 0.88 | 0.057 | 0.079 | 0.842 (1.45) | 0.907 (1.94) |
+| Brain MRA volumes | 1.09 | 0.020 | 0.003 | 0.914 (1.11) | 0.961 (1.39) |
+
+Temperature scaling improves calibration where the models are
+overconfident (ECG, chest X-ray, MRA). It is close to neutral for CT,
+whose fitted temperature is near 1, and it does not transfer for brain
+MRI, where the fitted temperature makes test calibration worse: the
+validation and test partitions of that task differ enough that a
+single scalar fitted on one does not describe the other. Conformal
+coverage likewise falls short of its targets on the tasks whose
+validation and test splits come from different partitions or folds —
+the split-conformal guarantee assumes exchangeability between the
+calibration and evaluation data, and the shortfall measures how far
+that assumption is from holding here. Full per-modality detail,
+including Brier score and negative log-likelihood before and after
+scaling, is recorded in `results/calibration_metrics.json`, with
+reliability diagrams in `results/reliability_<task>.png`.
+
+### Generalisation and robustness
+
+Each model was also evaluated on data from outside its training
+distribution: an independently obtained collection per modality,
+mapped onto the model's categories, and — for imaging — a controlled
+shift study on the internal test splits. Full detail is recorded in
+`results/external_validation.json`.
+
+External evaluation (current models):
+
+| Modality | External accuracy | External macro-F1 | Internal test accuracy | n |
+|---|---|---|---|---|
+| ECG | 0.522 | 0.300 | 0.729 | 479 |
+| Chest X-ray | 0.298 | 0.256 | 0.824 | 564 |
+| Brain MRI | 0.615 | 0.595 | 0.707 | 800 |
+| Abdominal CT | — | — | 0.824 | not available |
+
+Every model performs worse outside its training distribution, by
+very different amounts. The brain MRI model transfers best (−0.09
+accuracy, on a class-balanced external set of 200 per category after
+exact- and near-duplicate removal against the internal test split).
+The ECG model drops by 0.21: the external records come from a
+different recording population and equipment generation, and one of
+the five platform categories has no counterpart in that collection,
+so four categories were evaluated. The chest X-ray model drops the
+most (−0.53): at the model's 28×28 input size it labels most of the
+other hospital system's normal films as pneumonia — a clear
+acquisition-shift failure, reported as measured. The external
+pneumonia side rests on 23 films against 541 normal films, so that
+estimate is dominated by the normal category. For abdominal CT no
+external figure is reported: no independent public collection with a
+defensible mapping to the eleven organ categories was found — the
+other public organ-slice classification sets derive from the same
+source collection as the training data in different anatomical
+views, so evaluating on them would not be independent validation.
+
+Domain-shift study (accuracy on the internal test splits; clean
+accuracy in the first column):
+
+| Task | Clean | Intensity ×0.7 | Intensity ×1.3 | Noise σ=0.05 | Noise σ=0.10 | Downscale–upscale |
+|---|---|---|---|---|---|---|
+| Chest X-ray | 0.824 | 0.627 | 0.766 | 0.571 | 0.383 | 0.673 |
+| Abdominal CT | 0.824 | 0.285 | 0.665 | 0.811 | 0.687 | 0.296 |
+| Brain MRI | 0.707 | 0.430 | 0.558 | 0.253 | 0.250 | 0.548 |
+| Brain MRA volumes | 0.887 | 0.887 | 0.887 | 0.887 | 0.887 | 0.887 |
+
+Two mitigations were measured on every shifted set. Per-image
+intensity normalisation, matched to the training distribution,
+recovers most of the intensity-scaling loss where that shift family
+is concerned (chest X-ray 0.627 → 0.811; brain MRI 0.430 → 0.540;
+CT darkening 0.285 → 0.404), but it degrades CT under brightening
+and under noise (0.811 → 0.356 at σ=0.05), where per-image rescaling
+amplifies the noise in low-contrast slices, and it does not help
+against noise or blur on any task. Test-time augmentation by
+horizontal flip changes accuracy by about 0.01 or less in nearly
+every condition — no meaningful recovery. Gaussian noise is the most
+damaging shift overall: at σ=0.10 the brain MRI model falls to
+chance (0.250 across four categories). The MRA row is flat because
+that model's predictions resolve to the majority category under all
+conditions, as noted in the limitations; its accuracy under shift
+carries no information.
+
 ### Federated vs centralised (ECG task, test n = 1200)
 
 Three nodes trained on a partitioned subset of 1800 records
@@ -131,6 +244,8 @@ mednexus/
   train/               training and evaluation entry points
   federated/           Flower client and the federated run
   predict.py           Monte Carlo Dropout prediction format
+  calibration.py       temperature scaling, calibration error, conformal sets
+  evaluate_calibration.py / evaluate_external.py   evaluation studies
 app/                   Flask platform (routes, auth, templates, static)
 scripts/               command-line entry points for training runs
 tests/                 pytest suite

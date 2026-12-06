@@ -1,0 +1,438 @@
+{
+  "external": {
+    "xray": {
+      "status": "evaluated",
+      "description": "Chest radiographs from a different hospital system than the training data. Records whose only label is 'No Finding' map to normal; records carrying the pneumonia label, alone or with other findings, map to pneumonia. Pneumonia records are uncommon in this collection, so the pneumonia side of the estimate rests on few films and should be read with that caution.",
+      "per_class_counts": {
+        "normal": 541,
+        "pneumonia": 23
+      },
+      "accuracy": 0.2978723404255319,
+      "macro_f1": 0.25586726194442594,
+      "n": 564,
+      "internal_test_accuracy": 0.8237179487179487,
+      "internal_test_macro_f1": 0.7866839043309631,
+      "accuracy_change": -0.5258
+    },
+    "mri": {
+      "status": "evaluated",
+      "description": "An independently compiled public collection of brain tumour MRI scans in the same four categories, obtained separately from the training data. Exact and near-duplicate images matching the internal test split were removed before evaluation; residual overlap from shared upstream sources cannot be fully excluded.",
+      "n_exact_duplicates_removed": 0,
+      "n_near_duplicates_removed": 1204,
+      "per_class_counts": {
+        "Glioma": 200,
+        "Meningioma": 200,
+        "No Tumour": 200,
+        "Pituitary Tumour": 200
+      },
+      "accuracy": 0.615,
+      "macro_f1": 0.5954169086534066,
+      "n": 800,
+      "internal_test_accuracy": 0.7066666666666667,
+      "internal_test_macro_f1": 0.6990079506409822,
+      "accuracy_change": -0.0917
+    },
+    "ct": {
+      "status": "not available",
+      "reason": "No independent public collection with a defensible mapping to the eleven organ categories was found. The other public organ-slice classification sets are derived from the same source collection as the training data (in different anatomical views), so evaluating on them would not be an independent validation."
+    },
+    "ecg": {
+      "status": "evaluated",
+      "description": "Records from a second, independent ECG database read through the waveform tooling. Only records whose recorded diagnosis maps directly onto a platform category were evaluated (healthy control, myocardial infarction, bundle branch block, hypertrophy). The ST/T Change category has no counterpart in this collection.",
+      "classes_present": [
+        "Conduction Disturbance",
+        "Hypertrophy",
+        "Myocardial Infarction",
+        "Normal"
+      ],
+      "accuracy": 0.5219206680584552,
+      "macro_f1": 0.2997586407978098,
+      "n": 479,
+      "internal_test_accuracy": 0.7291666666666666,
+      "internal_test_macro_f1": 0.5377683673968594,
+      "accuracy_change": -0.2072
+    }
+  },
+  "domain_shift": {
+    "xray": {
+      "n_test": 624,
+      "clean": {
+        "accuracy": 0.8237179487179487,
+        "macro_f1": 0.7866839043309631,
+        "n": 624
+      },
+      "shifts": {
+        "intensity_scale_down": {
+          "shifted": {
+            "accuracy": 0.6266025641025641,
+            "macro_f1": 0.3892503833147802,
+            "n": 624
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.8108974358974359,
+            "macro_f1": 0.7760992519613209,
+            "n": 624
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.625,
+            "macro_f1": 0.38461538461538464,
+            "n": 624
+          }
+        },
+        "intensity_scale_up": {
+          "shifted": {
+            "accuracy": 0.7660256410256411,
+            "macro_f1": 0.7101368119630926,
+            "n": 624
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.7740384615384616,
+            "macro_f1": 0.7185835782847748,
+            "n": 624
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.7772435897435898,
+            "macro_f1": 0.7254625160238657,
+            "n": 624
+          }
+        },
+        "gaussian_noise_moderate": {
+          "shifted": {
+            "accuracy": 0.5705128205128205,
+            "macro_f1": 0.5605402848583592,
+            "n": 624
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.4583333333333333,
+            "macro_f1": 0.42122652382468195,
+            "n": 624
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.5352564102564102,
+            "macro_f1": 0.5186209831879123,
+            "n": 624
+          }
+        },
+        "gaussian_noise_strong": {
+          "shifted": {
+            "accuracy": 0.38301282051282054,
+            "macro_f1": 0.28698413640613174,
+            "n": 624
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.3733974358974359,
+            "macro_f1": 0.2718786464410735,
+            "n": 624
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.3798076923076923,
+            "macro_f1": 0.28131779831257536,
+            "n": 624
+          }
+        },
+        "downscale_upscale": {
+          "shifted": {
+            "accuracy": 0.6730769230769231,
+            "macro_f1": 0.5099778270509978,
+            "n": 624
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.6714743589743589,
+            "macro_f1": 0.5089349123783566,
+            "n": 624
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.6698717948717948,
+            "macro_f1": 0.5024077543626031,
+            "n": 624
+          }
+        }
+      }
+    },
+    "ct": {
+      "n_test": 2000,
+      "clean": {
+        "accuracy": 0.8235,
+        "macro_f1": 0.8188783891084978,
+        "n": 2000
+      },
+      "shifts": {
+        "intensity_scale_down": {
+          "shifted": {
+            "accuracy": 0.285,
+            "macro_f1": 0.28720641372897565,
+            "n": 2000
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.4035,
+            "macro_f1": 0.3018825748220432,
+            "n": 2000
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.282,
+            "macro_f1": 0.2808338876188295,
+            "n": 2000
+          }
+        },
+        "intensity_scale_up": {
+          "shifted": {
+            "accuracy": 0.6645,
+            "macro_f1": 0.6239827382247221,
+            "n": 2000
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.3835,
+            "macro_f1": 0.26969848602741203,
+            "n": 2000
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.6565,
+            "macro_f1": 0.6181035257475095,
+            "n": 2000
+          }
+        },
+        "gaussian_noise_moderate": {
+          "shifted": {
+            "accuracy": 0.811,
+            "macro_f1": 0.8069464411166289,
+            "n": 2000
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.3555,
+            "macro_f1": 0.24363324904088612,
+            "n": 2000
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.796,
+            "macro_f1": 0.7879353745789582,
+            "n": 2000
+          }
+        },
+        "gaussian_noise_strong": {
+          "shifted": {
+            "accuracy": 0.687,
+            "macro_f1": 0.6740819852289559,
+            "n": 2000
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.267,
+            "macro_f1": 0.15834203292320834,
+            "n": 2000
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.652,
+            "macro_f1": 0.635119807288179,
+            "n": 2000
+          }
+        },
+        "downscale_upscale": {
+          "shifted": {
+            "accuracy": 0.2955,
+            "macro_f1": 0.25440934947984367,
+            "n": 2000
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.166,
+            "macro_f1": 0.0920566129046966,
+            "n": 2000
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.303,
+            "macro_f1": 0.24362200930982195,
+            "n": 2000
+          }
+        }
+      }
+    },
+    "mri": {
+      "n_test": 600,
+      "clean": {
+        "accuracy": 0.7066666666666667,
+        "macro_f1": 0.6990079506409822,
+        "n": 600
+      },
+      "shifts": {
+        "intensity_scale_down": {
+          "shifted": {
+            "accuracy": 0.43,
+            "macro_f1": 0.3902584469739657,
+            "n": 600
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.54,
+            "macro_f1": 0.46263405496017507,
+            "n": 600
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.43,
+            "macro_f1": 0.39183734504322243,
+            "n": 600
+          }
+        },
+        "intensity_scale_up": {
+          "shifted": {
+            "accuracy": 0.5583333333333333,
+            "macro_f1": 0.5180622694300231,
+            "n": 600
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.5383333333333333,
+            "macro_f1": 0.4611729306327561,
+            "n": 600
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.555,
+            "macro_f1": 0.5137146550598084,
+            "n": 600
+          }
+        },
+        "gaussian_noise_moderate": {
+          "shifted": {
+            "accuracy": 0.25333333333333335,
+            "macro_f1": 0.10700233838805903,
+            "n": 600
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.25333333333333335,
+            "macro_f1": 0.11001026559147402,
+            "n": 600
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.25166666666666665,
+            "macro_f1": 0.1035568533633549,
+            "n": 600
+          }
+        },
+        "gaussian_noise_strong": {
+          "shifted": {
+            "accuracy": 0.25,
+            "macro_f1": 0.1,
+            "n": 600
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.25,
+            "macro_f1": 0.1,
+            "n": 600
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.25,
+            "macro_f1": 0.1,
+            "n": 600
+          }
+        },
+        "downscale_upscale": {
+          "shifted": {
+            "accuracy": 0.5483333333333333,
+            "macro_f1": 0.5391327342663942,
+            "n": 600
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.36333333333333334,
+            "macro_f1": 0.2957227924139206,
+            "n": 600
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.5283333333333333,
+            "macro_f1": 0.5181525055135083,
+            "n": 600
+          }
+        }
+      }
+    },
+    "mra": {
+      "n_test": 382,
+      "clean": {
+        "accuracy": 0.887434554973822,
+        "macro_f1": 0.47018030513176146,
+        "n": 382
+      },
+      "shifts": {
+        "intensity_scale_down": {
+          "shifted": {
+            "accuracy": 0.887434554973822,
+            "macro_f1": 0.47018030513176146,
+            "n": 382
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.887434554973822,
+            "macro_f1": 0.47018030513176146,
+            "n": 382
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.887434554973822,
+            "macro_f1": 0.47018030513176146,
+            "n": 382
+          }
+        },
+        "intensity_scale_up": {
+          "shifted": {
+            "accuracy": 0.887434554973822,
+            "macro_f1": 0.47018030513176146,
+            "n": 382
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.887434554973822,
+            "macro_f1": 0.47018030513176146,
+            "n": 382
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.887434554973822,
+            "macro_f1": 0.47018030513176146,
+            "n": 382
+          }
+        },
+        "gaussian_noise_moderate": {
+          "shifted": {
+            "accuracy": 0.887434554973822,
+            "macro_f1": 0.47018030513176146,
+            "n": 382
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.887434554973822,
+            "macro_f1": 0.47018030513176146,
+            "n": 382
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.887434554973822,
+            "macro_f1": 0.47018030513176146,
+            "n": 382
+          }
+        },
+        "gaussian_noise_strong": {
+          "shifted": {
+            "accuracy": 0.887434554973822,
+            "macro_f1": 0.47018030513176146,
+            "n": 382
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.887434554973822,
+            "macro_f1": 0.47018030513176146,
+            "n": 382
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.887434554973822,
+            "macro_f1": 0.47018030513176146,
+            "n": 382
+          }
+        },
+        "downscale_upscale": {
+          "shifted": {
+            "accuracy": 0.887434554973822,
+            "macro_f1": 0.47018030513176146,
+            "n": 382
+          },
+          "with_intensity_normalisation": {
+            "accuracy": 0.887434554973822,
+            "macro_f1": 0.47018030513176146,
+            "n": 382
+          },
+          "with_test_time_augmentation": {
+            "accuracy": 0.887434554973822,
+            "macro_f1": 0.47018030513176146,
+            "n": 382
+          }
+        }
+      }
+    }
+  }
+}
