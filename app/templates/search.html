@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Search — MedNexus{% endblock %}
+{% block content %}
+<h1>Search</h1>
+{% if not q %}
+<section class="card">
+  <p>Type a name or keyword in the search box at the top of the page to find
+     patients, doctors and appointments.</p>
+</section>
+{% else %}
+<section class="card">
+  <h2>Patients</h2>
+  {% if patients %}
+  <table>
+    <thead><tr><th>ID</th><th>Name</th><th>Age</th><th>Sex</th><th>Contact</th><th>Note</th></tr></thead>
+    <tbody>
+    {% for p in patients %}
+      <tr><td>{{ p.id }}</td><td>{{ p.name }}</td><td>{{ p.age }}</td><td>{{ p.sex }}</td>
+          <td>{{ p.contact }}</td><td>{{ p.note }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>No patients match “{{ q }}”.</p>
+  {% endif %}
+</section>
+<section class="card">
+  <h2>Doctors</h2>
+  {% if doctors %}
+  <table>
+    <thead><tr><th>ID</th><th>Name</th><th>Specialisation</th><th>Contact</th></tr></thead>
+    <tbody>
+    {% for d in doctors %}
+      <tr><td>{{ d.id }}</td><td>{{ d.name }}</td><td>{{ d.specialisation }}</td><td>{{ d.contact }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>No doctors match “{{ q }}”.</p>
+  {% endif %}
+</section>
+<section class="card">
+  <h2>Appointments</h2>
+  {% if appointments %}
+  <table>
+    <thead><tr><th>When</th><th>Patient</th><th>Doctor</th><th>Status</th><th>Reason</th></tr></thead>
+    <tbody>
+    {% for a in appointments %}
+      <tr><td>{{ a.scheduled_at }}</td><td>{{ a.patient_name }}</td><td>{{ a.doctor_name }}</td>
+          <td>{{ a.status }}</td><td>{{ a.reason }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>No appointments match “{{ q }}”.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

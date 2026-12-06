@@ -136,7 +136,18 @@ def register_routes(app) -> None:
     def inject_user():
         user = current_user()
         unread = unread_message_count(user["id"]) if user else 0
-        return {"user": user, "unread_messages": unread}
+        assistant_id = None
+        if user and user["role"] == "patient":
+            conn = connect(db_path)
+            try:
+                row = conn.execute(
+                    "SELECT id FROM users WHERE role = 'assistant'"
+                ).fetchone()
+                assistant_id = row["id"] if row else None
+            finally:
+                conn.close()
+        return {"user": user, "unread_messages": unread,
+                "assistant_id": assistant_id}
 
     @app.route("/")
     def index():
@@ -504,6 +515,39 @@ def register_routes(app) -> None:
             conn.close()
         flash("Appointment deleted.", "success")
         return redirect(url_for("appointments"))
+
+    @app.route("/search")
+    @role_required(*STAFF_ROLES)
+    def search():
+        q = request.args.get("q", "").strip()
+        patient_rows = []
+        doctor_rows = []
+        appointment_rows = []
+        if q:
+            like = f"%{q}%"
+            conn = connect(db_path)
+            try:
+                patient_rows = conn.execute(
+                    "SELECT * FROM patients WHERE name LIKE ?"
+                    " OR contact LIKE ? OR note LIKE ? ORDER BY name",
+                    (like, like, like)).fetchall()
+                doctor_rows = conn.execute(
+                    "SELECT * FROM doctors WHERE name LIKE ?"
+                    " OR specialisation LIKE ? ORDER BY name",
+                    (like, like)).fetchall()
+                appointment_rows = conn.execute(
+                    "SELECT a.*, p.name AS patient_name,"
+                    " d.name AS doctor_name FROM appointments a"
+                    " JOIN patients p ON p.id = a.patient_id"
+                    " JOIN doctors d ON d.id = a.doctor_id"
+                    " WHERE p.name LIKE ? OR d.name LIKE ?"
+                    " OR a.reason LIKE ? ORDER BY a.scheduled_at",
+                    (like, like, like)).fetchall()
+            finally:
+                conn.close()
+        return render_template("search.html", q=q, patients=patient_rows,
+                               doctors=doctor_rows,
+                               appointments=appointment_rows)
 
     @app.route("/book", methods=["GET", "POST"])
     @role_required("patient")

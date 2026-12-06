@@ -60,16 +60,27 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 });
 
-// Sidebar toggle: the button only appears on narrow screens, where the
-// sidebar starts hidden; on wide screens the sidebar is always visible
-// and this stays inert.
+// Sidebar toggle: on wide screens it collapses the sidebar away and the
+// choice is remembered across pages; on narrow screens it opens and
+// closes the sidebar panel instead.
 document.addEventListener("DOMContentLoaded", function () {
   var btn = document.getElementById("sidebarToggle");
   var bar = document.getElementById("sidebar");
   if (!btn || !bar) { return; }
+  if (window.localStorage.getItem("mednexus-sidebar") === "collapsed") {
+    document.body.classList.add("sidebar-collapsed");
+    btn.setAttribute("aria-expanded", "false");
+  }
   btn.addEventListener("click", function () {
-    var open = bar.classList.toggle("open");
-    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (window.innerWidth <= 860) {
+      var open = bar.classList.toggle("open");
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    } else {
+      var collapsed = document.body.classList.toggle("sidebar-collapsed");
+      window.localStorage.setItem("mednexus-sidebar",
+                                   collapsed ? "collapsed" : "open");
+      btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    }
   });
 });
 

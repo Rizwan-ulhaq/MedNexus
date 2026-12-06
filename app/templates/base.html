@@ -14,6 +14,11 @@
     </button>
     {% endif %}
     <div class="brand"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="2 12 7 12 10 5 14 19 17 12 22 12"/></svg></span>MedNexus</div>
+    {% if user and user.role != 'patient' %}
+    <form class="topsearch" method="get" action="{{ url_for('search') }}" role="search">
+      <input type="search" name="q" placeholder="Search patients, doctors, appointments…" value="{{ request.args.get('q', '') }}" aria-label="Search patients, doctors and appointments">
+    </form>
+    {% endif %}
     {% if user %}
     <div class="userbox">
       <span>{{ user.display_name }} ({{ user.role }})</span>
@@ -55,7 +60,60 @@
       {% block content %}{% endblock %}
     </main>
   </div>
-  <footer class="footer">MedNexus — clinical decision support. Model outputs support clinician judgement; they do not replace it.</footer>
+  <footer class="footer">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <div class="footer-brand"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="2 12 7 12 10 5 14 19 17 12 22 12"/></svg></span>MedNexus</div>
+        <p>Clinical decision support and hospital operations in one place —
+           patient records, appointments and model-assisted analysis.</p>
+      </div>
+      {% if user %}
+      <div class="footer-col">
+        <h4>Quick links</h4>
+        {% if user.role == 'patient' %}
+        <a href="{{ url_for('dashboard') }}">Home</a>
+        <a href="{{ url_for('doctors') }}">Doctors</a>
+        <a href="{{ url_for('my_appointments') }}">My Appointments</a>
+        <a href="{{ url_for('my_reports') }}">My Reports</a>
+        <a href="{{ url_for('chat') }}">Chat</a>
+        {% else %}
+        <a href="{{ url_for('dashboard') }}">Dashboard</a>
+        <a href="{{ url_for('patients') }}">Patients</a>
+        <a href="{{ url_for('doctors') }}">Doctors</a>
+        <a href="{{ url_for('appointments') }}">Appointments</a>
+        <a href="{{ url_for('analyses') }}">Analysis Records</a>
+        <a href="{{ url_for('chat') }}">Chat</a>
+        {% endif %}
+      </div>
+      <div class="footer-col">
+        <h4>Analysis</h4>
+        {% if user.role in ('admin', 'doctor') %}
+        <a href="{{ url_for('ecg_analysis') }}">ECG Analysis</a>
+        <a href="{{ url_for('imaging_analysis') }}">Imaging Analysis</a>
+        <a href="{{ url_for('analyses') }}">Analysis Records</a>
+        {% elif user.role == 'patient' %}
+        <a href="{{ url_for('book') }}">Book an appointment</a>
+        <a href="{{ url_for('my_reports') }}">My Reports</a>
+        <a href="{{ url_for('chat') }}">Message the clinic</a>
+        {% else %}
+        <a href="{{ url_for('analyses') }}">Analysis Records</a>
+        <a href="{{ url_for('ecg_report') }}">ECG report</a>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    <div class="footer-bottom">
+      <p>MedNexus — clinical decision support. Model outputs support clinician judgement; they do not replace it.</p>
+      <p>© 2026 MedNexus</p>
+    </div>
+  </footer>
+  {% if user and user.role == 'patient' and assistant_id and request.endpoint != 'chat_thread' %}
+  <a class="assistant-fab" href="{{ url_for('chat_thread', user_id=assistant_id) }}" aria-label="Chat with the MedNexus Assistant">
+    <span class="fab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>
+    <span>Assistant</span>
+    {% if unread_messages %}<span class="badge">{{ unread_messages }}</span>{% endif %}
+  </a>
+  {% endif %}
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

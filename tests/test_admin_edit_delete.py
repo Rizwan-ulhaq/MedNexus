@@ -222,3 +222,83 @@ def test_add_patient_form_above_list(env):
     assert page.index("Add patient") < page.index("<table")
     doctors_page = client.get("/doctors").data.decode()
     assert doctors_page.index("Add doctor") < doctors_page.index("<table")
+
+
+def register_patient(client, username="fabpatient"):
+    return client.post("/register",
+                       data={"name": "Fab Patient", "age": "28", "sex": "F",
+                             "contact": "", "username": username,
+                             "password": "fabpass123"},
+                       follow_redirects=True)
+
+
+def test_floating_assistant_button_for_patients(env):
+    client, db_path = env
+    resp = register_patient(client)
+    assert resp.status_code == 200
+    conn = sqlite3.connect(db_path)
+    assistant_id = conn.execute(
+        "SELECT id FROM users WHERE role = 'assistant'").fetchone()[0]
+    conn.close()
+    page = client.get("/dashboard").data.decode()
+    assert "assistant-fab" in page
+    assert f'href="/chat/{assistant_id}"' in page
+    # The button opens the assistant thread directly.
+    thread = client.get(f"/chat/{assistant_id}")
+    assert thread.status_code == 200
+    assert b"MedNexus Assistant" in thread.data
+    # Inside a conversation the button steps aside.
+    assert b"assistant-fab" not in thread.data
+    # Other patient pages carry it too.
+    assert b"assistant-fab" in client.get("/doctors").data
+
+
+def test_no_floating_button_for_staff(env):
+    client, _ = env
+    login(client)
+    assert b"assistant-fab" not in client.get("/dashboard").data
+    client.get("/logout")
+    login(client, "ahmad", "ahmad123")
+    assert b"assistant-fab" not in client.get("/dashboard").data
+
+
+def test_staff_search_finds_patients_doctors_appointments(env):
+    client, db_path = env
+    login(client)
+    add_patient(client)
+    add_doctor(client)
+    pid = id_by_name(db_path, "patients", PATIENT)
+    did = id_by_name(db_path, "doctors", DOCTOR)
+    add_appointment(client, pid, did)
+    page = client.get("/search", query_string={"q": "Musa"}).data.decode()
+    assert PATIENT in page
+    page = client.get("/search",
+                      query_string={"q": "Cardiology"}).data.decode()
+    assert DOCTOR in page
+    page = client.get("/search",
+                      query_string={"q": "Checkupvisit"}).data.decode()
+    assert PATIENT in page and DOCTOR in page
+    page = client.get("/search",
+                      query_string={"q": "zzz-no-match"}).data.decode()
+    assert "No patients match" in page and "No doctors match" in page
+    # The search box sits in the top bar for staff.
+    assert b"topsearch" in client.get("/dashboard").data
+
+
+def test_patients_have_no_staff_search(env):
+    client, _ = env
+    register_patient(client, username="searchpatient")
+    assert b"topsearch" not in client.get("/dashboard").data
+    resp = client.get("/search", query_string={"q": "Musa"},
+                      follow_redirects=True)
+    assert b"does not have access" in resp.data
+
+
+def test_footer_and_collapsible_sidebar_markup(env):
+    client, _ = env
+    resp = login(client)
+    page = resp.data.decode()
+    assert 'id="sidebarToggle"' in page
+    assert "footer-grid" in page and "Quick links" in page
+    assert ("Model outputs support clinician judgement; they do not"
+            " replace it.") in page
