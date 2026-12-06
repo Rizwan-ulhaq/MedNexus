@@ -49,6 +49,27 @@ CREATE TABLE IF NOT EXISTS messages (
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     read_at TEXT
 );
+CREATE TABLE IF NOT EXISTS analyses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER REFERENCES patients(id),
+    appointment_id INTEGER REFERENCES appointments(id),
+    modality TEXT NOT NULL,
+    source TEXT NOT NULL,
+    model_label TEXT NOT NULL,
+    predicted_class TEXT NOT NULL,
+    confidence REAL NOT NULL,
+    uncertainty REAL,
+    probabilities TEXT NOT NULL,
+    figure_path TEXT,
+    input_path TEXT,
+    detail TEXT,
+    created_by INTEGER NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    clinician_decision TEXT,
+    clinician_note TEXT,
+    decided_by INTEGER REFERENCES users(id),
+    decided_at TEXT
+);
 """
 
 SEED_USERS = [

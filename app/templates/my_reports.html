@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}My Reports — MedNexus{% endblock %}
+{% block content %}
+<h1>My reports</h1>
+<section class="card">
+  <p>These are the model assessments your care team has saved to your
+     record. Your clinician reviews every assessment and remains
+     responsible for your care.</p>
+  <table>
+    <thead><tr><th>When</th><th>Modality</th><th>Assessment</th><th>Confidence</th><th></th></tr></thead>
+    <tbody>
+    {% for r in reports %}
+      <tr>
+        <td>{{ r.created_at }}</td>
+        <td>{{ modality_labels.get(r.modality, r.modality) }}</td>
+        <td>{{ r.predicted_class }}</td>
+        <td>{{ '%.1f'|format(r.confidence * 100) }}%</td>
+        <td><a href="{{ url_for('my_report_detail', analysis_id=r.id) }}">View report</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5">No reports have been saved to your record yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

@@ -14,6 +14,13 @@
      &nbsp;·&nbsp; Recorded category: {{ result.true_class }}</p>
   <p>Uncertainty (predictive entropy): {{ '%.3f'|format(result.uncertainty_entropy) }}.
      Estimates average 30 stochastic forward passes with dropout enabled.</p>
+  {% if result.calibrated %}
+  <p>Calibrated confidence: <strong>{{ '%.1f'|format(result.calibrated.confidence * 100) }}%</strong>
+     (temperature scaling fitted on validation data).</p>
+  {% if result.calibrated.prediction_set_90 %}
+  <p>Prediction set (90% coverage): {{ result.calibrated.prediction_set_90|join(', ') }}.</p>
+  {% endif %}
+  {% endif %}
   <h3>Class probabilities</h3>
   <table>
     <thead><tr><th>Category</th><th>Probability</th><th>Std. dev.</th></tr></thead>
@@ -39,5 +46,8 @@
   <img class="wide" src="{{ url_for('static', filename=result.trace_image) }}" alt="ECG trace">
   <p><a class="btn" href="{{ url_for('ecg_report') }}">Generate report</a></p>
 </section>
+{% set save_modality = 'ecg' %}
+{% set save_source = 'example' %}
+{% include '_save_analysis.html' %}
 {% endif %}
 {% endblock %}

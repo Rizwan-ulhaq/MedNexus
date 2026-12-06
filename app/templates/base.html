@@ -15,12 +15,14 @@
       <a href="{{ url_for('dashboard') }}">Home</a>
       <a href="{{ url_for('doctors') }}">Doctors</a>
       <a href="{{ url_for('my_appointments') }}">My Appointments</a>
+      <a href="{{ url_for('my_reports') }}">My Reports</a>
       <a href="{{ url_for('chat') }}">Chat{% if unread_messages %} <span class="badge">{{ unread_messages }}</span>{% endif %}</a>
       {% else %}
       <a href="{{ url_for('dashboard') }}">Dashboard</a>
       <a href="{{ url_for('patients') }}">Patients</a>
       <a href="{{ url_for('doctors') }}">Doctors</a>
       <a href="{{ url_for('appointments') }}">Appointments</a>
+      <a href="{{ url_for('analyses') }}">Analysis Records</a>
       <a href="{{ url_for('chat') }}">Chat{% if unread_messages %} <span class="badge">{{ unread_messages }}</span>{% endif %}</a>
       {% if user.role in ('admin', 'doctor') %}
       <a href="{{ url_for('ecg_analysis') }}">ECG Analysis</a>

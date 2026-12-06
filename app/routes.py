@@ -1,7 +1,10 @@
 """HTTP routes for the MedNexus web platform."""
 from __future__ import annotations
 
+import json
 import os
+import shutil
+import uuid
 from datetime import datetime
 
 from flask import (current_app, flash, redirect, render_template, request,
@@ -41,6 +44,8 @@ IMAGING_TASKS = {
 # three-dimensional volume, so it is not part of the upload flow.
 UPLOAD_TASKS = {key: IMAGING_TASKS[key] for key in ("xray", "ct", "mri")}
 
+MODALITY_LABELS = {"ecg": "ECG", **IMAGING_TASKS}
+
 
 def register_routes(app) -> None:
     db_path = app.config["DB_PATH"]
@@ -64,6 +69,68 @@ def register_routes(app) -> None:
                 (user_id,)).fetchone()[0]
         finally:
             conn.close()
+
+    def save_form_context():
+        """Patients and appointments offered by the save-to-record form."""
+        conn = connect(db_path)
+        try:
+            patient_rows = conn.execute(
+                "SELECT * FROM patients ORDER BY name").fetchall()
+            appointment_rows = conn.execute(
+                "SELECT a.id, a.patient_id, a.scheduled_at,"
+                " p.name AS patient_name, d.name AS doctor_name"
+                " FROM appointments a"
+                " JOIN patients p ON p.id = a.patient_id"
+                " JOIN doctors d ON d.id = a.doctor_id"
+                " ORDER BY a.scheduled_at").fetchall()
+        finally:
+            conn.close()
+        return {"patients": patient_rows, "appointments": appointment_rows}
+
+    def stash_analysis(modality, source, result, figure=None,
+                       input_figure=None, detail=None):
+        """Remember exactly what an analysis page computed, so the
+        save-to-record action stores the shown result rather than a
+        recomputation. Example results and upload results are stashed
+        under separate keys, because the imaging page can show both at
+        once. Figure references point at the rendered files:
+        {"kind": "static", "path": ...} for generated platform figures,
+        {"kind": "instance", "path": ...} for uploaded-image figures."""
+        key = "pending_upload" if source == "upload" else "pending_example"
+        session[key] = {
+            "modality": modality,
+            "source": source,
+            "model_label": result.get(
+                "model_label", inference.model_label(modality)),
+            "predicted_class": result["predicted_class"],
+            "confidence": result["confidence"],
+            "uncertainty": result.get("uncertainty_entropy"),
+            "probabilities": result["probabilities"],
+            "figure": figure,
+            "input": input_figure,
+            "detail": detail,
+        }
+
+    def copy_stashed_figure(ref):
+        """Copy a stashed figure into the instance folder under a unique
+        name, so a saved analysis keeps its own figure even after the
+        analysis pages render newer examples. Returns the stored file
+        name, or None when the source file is unavailable."""
+        if not ref:
+            return None
+        if ref["kind"] == "static":
+            src = os.path.join(current_app.static_folder, ref["path"])
+        else:
+            src = os.path.join(current_app.instance_path, "generated",
+                               ref["path"])
+        if not os.path.exists(src):
+            return None
+        dest_dir = os.path.join(current_app.instance_path, "generated")
+        os.makedirs(dest_dir, exist_ok=True)
+        name = (f"analysis_{uuid.uuid4().hex[:12]}_"
+                f"{os.path.basename(ref['path'])}")
+        shutil.copyfile(src, os.path.join(dest_dir, name))
+        return name
 
     @app.context_processor
     def inject_user():
@@ -397,7 +464,14 @@ def register_routes(app) -> None:
     @role_required("admin", "doctor")
     def ecg_analysis():
         result = inference.ecg_analysis()
-        return render_template("ecg_analysis.html", result=result)
+        if result is not None:
+            stash_analysis(
+                "ecg", "example", result,
+                figure={"kind": "static", "path": result["trace_image"]},
+                detail=f"Record {result['record_id']} · Recorded category:"
+                       f" {result['true_class']}")
+        return render_template("ecg_analysis.html", result=result,
+                               **save_form_context())
 
     @app.route("/analysis/imaging")
     @role_required("admin", "doctor")
@@ -407,9 +481,19 @@ def register_routes(app) -> None:
             task = "xray"
         index = request.args.get("index", default=0, type=int)
         result = inference.imaging_analysis(task, index)
+        if result is not None:
+            stash_analysis(
+                task, "example", result,
+                figure={"kind": "static", "path": result["overlay_image"]},
+                input_figure={"kind": "static",
+                              "path": result["input_image"]},
+                detail=f"Held-out example {result['index'] + 1} of "
+                       f"{result['n_test']} · Recorded category: "
+                       f"{result['true_class']}")
         return render_template("imaging.html", result=result, task=task,
                                task_label=IMAGING_TASKS[task], tasks=IMAGING_TASKS,
-                               upload_tasks=UPLOAD_TASKS)
+                               upload_tasks=UPLOAD_TASKS,
+                               **save_form_context())
 
     @app.route("/analysis/imaging/upload", methods=["POST"])
     @role_required("admin", "doctor")
@@ -431,10 +515,12 @@ def register_routes(app) -> None:
             flash("The trained imaging model for this task is not available yet.",
                   "warning")
             return redirect(url_for("imaging_analysis", task=task))
+        input_file = result.pop("input_file")
+        overlay_file = result.pop("overlay_file")
         result["input_image"] = url_for("imaging_upload_figure",
-                                        name=result.pop("input_file"))
+                                        name=input_file)
         result["overlay_image"] = url_for("imaging_upload_figure",
-                                          name=result.pop("overlay_file"))
+                                          name=overlay_file)
         # Persist the outcome so a formatted report can be generated for it.
         session["last_upload_result"] = {
             "task": task,
@@ -443,13 +529,30 @@ def register_routes(app) -> None:
             "confidence": result["confidence"],
             "uncertainty_entropy": result["uncertainty_entropy"],
             "probabilities": result["probabilities"],
+            "model_label": result.get("model_label"),
             "input_image": result["input_image"],
             "overlay_image": result["overlay_image"],
         }
+        # The same outcome can also be saved to a patient record.
+        stash_analysis(
+            task, "upload", result,
+            figure={"kind": "instance", "path": overlay_file},
+            input_figure={"kind": "instance", "path": input_file},
+            detail="Uploaded image")
         builtin = inference.imaging_analysis(task, 0)
+        if builtin is not None:
+            stash_analysis(
+                task, "example", builtin,
+                figure={"kind": "static", "path": builtin["overlay_image"]},
+                input_figure={"kind": "static",
+                              "path": builtin["input_image"]},
+                detail=f"Held-out example {builtin['index'] + 1} of "
+                       f"{builtin['n_test']} · Recorded category: "
+                       f"{builtin['true_class']}")
         return render_template("imaging.html", result=builtin, task=task,
                                task_label=IMAGING_TASKS[task], tasks=IMAGING_TASKS,
-                               upload_tasks=UPLOAD_TASKS, upload_result=result)
+                               upload_tasks=UPLOAD_TASKS, upload_result=result,
+                               **save_form_context())
 
     @app.route("/analysis/imaging/upload/figure/<name>")
     @role_required("admin", "doctor")
@@ -610,3 +713,256 @@ def register_routes(app) -> None:
             modality=stored["task_label"], result=stored,
             figure=stored["overlay_image"], figure_label="Grad-CAM++ overlay",
             input_figure=stored["input_image"], detail="Uploaded image")
+
+    # ------------------------------------------------------------------
+    # Saved analysis records: analyses linked to patients, with a
+    # clinician decision recorded against each one.
+    # ------------------------------------------------------------------
+
+    def fetch_analysis(analysis_id):
+        conn = connect(db_path)
+        try:
+            return conn.execute(
+                "SELECT a.*, p.name AS patient_name,"
+                " u.display_name AS creator_name, u.role AS creator_role,"
+                " d.display_name AS decider_name"
+                " FROM analyses a"
+                " LEFT JOIN patients p ON p.id = a.patient_id"
+                " JOIN users u ON u.id = a.created_by"
+                " LEFT JOIN users d ON d.id = a.decided_by"
+                " WHERE a.id = ?",
+                (analysis_id,)).fetchone()
+        finally:
+            conn.close()
+
+    @app.route("/analyses/save", methods=["POST"])
+    @role_required("admin", "doctor")
+    def save_analysis():
+        modality = request.form.get("modality", "")
+        source = request.form.get("source", "")
+        key = "pending_upload" if source == "upload" else "pending_example"
+        stash = session.get(key)
+        if (not stash or stash["modality"] != modality
+                or stash["source"] != source):
+            flash("Please reopen the analysis and try saving again.",
+                  "warning")
+            return redirect(url_for("dashboard"))
+        patient_id = request.form.get("patient_id", type=int)
+        appointment_id = request.form.get("appointment_id", type=int)
+        conn = connect(db_path)
+        try:
+            patient = None
+            if patient_id is not None:
+                patient = conn.execute(
+                    "SELECT * FROM patients WHERE id = ?",
+                    (patient_id,)).fetchone()
+            if patient is None:
+                flash("Please choose a patient for this analysis.", "danger")
+                return redirect(url_for("dashboard"))
+            if appointment_id is not None:
+                appt = conn.execute(
+                    "SELECT * FROM appointments WHERE id = ?",
+                    (appointment_id,)).fetchone()
+                if appt is None or appt["patient_id"] != patient_id:
+                    flash("That appointment does not belong to the chosen"
+                          " patient.", "danger")
+                    return redirect(url_for("dashboard"))
+            figure_name = copy_stashed_figure(stash.get("figure"))
+            input_name = copy_stashed_figure(stash.get("input"))
+            cursor = conn.execute(
+                "INSERT INTO analyses (patient_id, appointment_id,"
+                " modality, source, model_label, predicted_class,"
+                " confidence, uncertainty, probabilities, figure_path,"
+                " input_path, detail, created_by)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (patient_id, appointment_id, stash["modality"],
+                 stash["source"], stash["model_label"],
+                 stash["predicted_class"], stash["confidence"],
+                 stash["uncertainty"],
+                 json.dumps(stash["probabilities"]),
+                 figure_name, input_name, stash.get("detail"),
+                 current_user()["id"]))
+            conn.commit()
+            analysis_id = cursor.lastrowid
+        finally:
+            conn.close()
+        flash("Analysis saved to the patient record.", "success")
+        return redirect(url_for("analysis_detail", analysis_id=analysis_id))
+
+    @app.route("/analyses")
+    @role_required(*STAFF_ROLES)
+    def analyses():
+        conn = connect(db_path)
+        try:
+            rows = conn.execute(
+                "SELECT a.*, p.name AS patient_name,"
+                " u.display_name AS creator_name"
+                " FROM analyses a"
+                " LEFT JOIN patients p ON p.id = a.patient_id"
+                " JOIN users u ON u.id = a.created_by"
+                " ORDER BY a.id DESC").fetchall()
+            stat_rows = conn.execute(
+                "SELECT modality, COUNT(*) AS total,"
+                " SUM(clinician_decision IS NOT NULL) AS decided,"
+                " SUM(clinician_decision = 'agree') AS agreed"
+                " FROM analyses GROUP BY modality").fetchall()
+        finally:
+            conn.close()
+        stats = []
+        for row in stat_rows:
+            decided = row["decided"] or 0
+            agreed = row["agreed"] or 0
+            stats.append({
+                "modality": row["modality"],
+                "label": MODALITY_LABELS.get(row["modality"],
+                                             row["modality"]),
+                "total": row["total"],
+                "decided": decided,
+                "agreed": agreed,
+                "agreement_pct": (round(100.0 * agreed / decided, 1)
+                                  if decided else None),
+            })
+        return render_template("analyses.html", analyses=rows, stats=stats,
+                               modality_labels=MODALITY_LABELS)
+
+    @app.route("/analyses/<int:analysis_id>")
+    @role_required(*STAFF_ROLES)
+    def analysis_detail(analysis_id):
+        row = fetch_analysis(analysis_id)
+        if row is None:
+            flash("That analysis record was not found.", "warning")
+            return redirect(url_for("analyses"))
+        appointment = None
+        if row["appointment_id"] is not None:
+            conn = connect(db_path)
+            try:
+                appointment = conn.execute(
+                    "SELECT a.*, d.name AS doctor_name FROM appointments a"
+                    " JOIN doctors d ON d.id = a.doctor_id WHERE a.id = ?",
+                    (row["appointment_id"],)).fetchone()
+            finally:
+                conn.close()
+        return render_template(
+            "analysis_detail.html", analysis=row,
+            probabilities=json.loads(row["probabilities"]),
+            appointment=appointment,
+            modality_label=MODALITY_LABELS.get(row["modality"],
+                                               row["modality"]))
+
+    @app.route("/analyses/<int:analysis_id>/decide", methods=["POST"])
+    @role_required("admin", "doctor")
+    def analysis_decide(analysis_id):
+        decision = request.form.get("decision", "")
+        note = request.form.get("note", "").strip()
+        if decision not in ("agree", "disagree"):
+            flash("Please choose whether you agree with the assessment.",
+                  "danger")
+            return redirect(url_for("analysis_detail",
+                                    analysis_id=analysis_id))
+        conn = connect(db_path)
+        try:
+            row = conn.execute("SELECT * FROM analyses WHERE id = ?",
+                               (analysis_id,)).fetchone()
+            if row is None:
+                flash("That analysis record was not found.", "warning")
+                return redirect(url_for("analyses"))
+            if row["clinician_decision"] is not None:
+                flash("A decision has already been recorded for this"
+                      " analysis.", "warning")
+                return redirect(url_for("analysis_detail",
+                                        analysis_id=analysis_id))
+            conn.execute(
+                "UPDATE analyses SET clinician_decision = ?,"
+                " clinician_note = ?, decided_by = ?,"
+                " decided_at = datetime('now') WHERE id = ?",
+                (decision, note or None, current_user()["id"], analysis_id))
+            conn.commit()
+        finally:
+            conn.close()
+        flash("Decision recorded.", "success")
+        return redirect(url_for("analysis_detail",
+                                analysis_id=analysis_id))
+
+    @app.route("/analyses/<int:analysis_id>/figure/<name>")
+    @login_required
+    def analysis_figure(analysis_id, name):
+        row = fetch_analysis(analysis_id)
+        if row is None or name not in (row["figure_path"], row["input_path"]):
+            flash("That figure is not available.", "warning")
+            return redirect(url_for("dashboard"))
+        user = current_user()
+        if user["role"] == "patient":
+            record = patient_record(user["id"])
+            if record is None or row["patient_id"] != record["id"]:
+                flash("That figure is not available.", "warning")
+                return redirect(url_for("dashboard"))
+        elif user["role"] not in STAFF_ROLES:
+            flash("That figure is not available.", "warning")
+            return redirect(url_for("dashboard"))
+        directory = os.path.join(current_app.instance_path, "generated")
+        return send_from_directory(directory, name)
+
+    # ------------------------------------------------------------------
+    # Patient-facing reports: analyses saved against the signed-in
+    # patient's own record.
+    # ------------------------------------------------------------------
+
+    @app.route("/my/reports")
+    @role_required("patient")
+    def my_reports():
+        record = patient_record(current_user()["id"])
+        rows = []
+        if record is not None:
+            conn = connect(db_path)
+            try:
+                rows = conn.execute(
+                    "SELECT * FROM analyses WHERE patient_id = ?"
+                    " ORDER BY id DESC",
+                    (record["id"],)).fetchall()
+            finally:
+                conn.close()
+        return render_template("my_reports.html", reports=rows,
+                               modality_labels=MODALITY_LABELS)
+
+    @app.route("/my/reports/<int:analysis_id>")
+    @role_required("patient")
+    def my_report_detail(analysis_id):
+        record = patient_record(current_user()["id"])
+        row = fetch_analysis(analysis_id)
+        if (record is None or row is None
+                or row["patient_id"] != record["id"]):
+            flash("That report is not available.", "warning")
+            return redirect(url_for("my_reports"))
+        try:
+            created = datetime.strptime(
+                row["created_at"], "%Y-%m-%d %H:%M:%S").strftime(
+                    "%d %B %Y, %H:%M")
+        except (TypeError, ValueError):
+            created = row["created_at"]
+        result = {
+            "predicted_class": row["predicted_class"],
+            "confidence": row["confidence"],
+            "uncertainty_entropy": row["uncertainty"],
+            "probabilities": json.loads(row["probabilities"]),
+        }
+        figure = None
+        input_figure = None
+        if row["figure_path"]:
+            figure = url_for("analysis_figure", analysis_id=row["id"],
+                             name=row["figure_path"])
+        if row["input_path"]:
+            input_figure = url_for("analysis_figure",
+                                   analysis_id=row["id"],
+                                   name=row["input_path"])
+        label = MODALITY_LABELS.get(row["modality"], row["modality"])
+        return render_template(
+            "report.html",
+            report_title=f"{label} analysis report",
+            generated_at=created,
+            clinician=f"{row['creator_name']} ({row['creator_role']})",
+            modality=label, result=result,
+            figure=figure,
+            figure_label=("Grad-CAM++ overlay"
+                          if row["modality"] != "ecg" else "12-lead ECG trace"),
+            input_figure=input_figure,
+            detail=row["detail"])

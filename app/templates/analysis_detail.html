@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Analysis Record — MedNexus{% endblock %}
+{% block content %}
+<h1>Analysis record</h1>
+<section class="card">
+  <table class="report-meta">
+    <tbody>
+      <tr><th>Patient</th><td>{{ analysis.patient_name or '—' }}</td></tr>
+      <tr><th>Modality</th><td>{{ modality_label }}</td></tr>
+      <tr><th>Source</th><td>{{ 'Uploaded image' if analysis.source == 'upload' else 'Stored example' }}</td></tr>
+      <tr><th>Model</th><td>{{ analysis.model_label }}</td></tr>
+      <tr><th>Saved</th><td>{{ analysis.created_at }} by {{ analysis.creator_name }}</td></tr>
+      {% if appointment %}
+      <tr><th>Appointment</th><td>{{ appointment.scheduled_at }} with Dr {{ appointment.doctor_name }}</td></tr>
+      {% endif %}
+      {% if analysis.detail %}<tr><th>Reference</th><td>{{ analysis.detail }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+  <p class="verdict">Model assessment: <strong>{{ analysis.predicted_class }}</strong>
+     &nbsp;·&nbsp; Confidence: <strong>{{ '%.1f'|format(analysis.confidence * 100) }}%</strong></p>
+  {% if analysis.uncertainty is not none %}
+  <p>Uncertainty (predictive entropy): {{ '%.3f'|format(analysis.uncertainty) }}.</p>
+  {% endif %}
+  <h3>Class probabilities</h3>
+  <table>
+    <thead><tr><th>Category</th><th>Probability</th></tr></thead>
+    <tbody>
+    {% for name, prob in probabilities.items() %}
+      <tr><td>{{ name }}</td><td>{{ '%.3f'|format(prob) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if analysis.input_path and analysis.figure_path %}
+  <div class="imgrow">
+    <figure><img src="{{ url_for('analysis_figure', analysis_id=analysis.id, name=analysis.input_path) }}" alt="Input image">
+      <figcaption>Input</figcaption></figure>
+    <figure><img src="{{ url_for('analysis_figure', analysis_id=analysis.id, name=analysis.figure_path) }}" alt="Grad-CAM++ overlay">
+      <figcaption>Grad-CAM++ overlay</figcaption></figure>
+  </div>
+  {% elif analysis.figure_path %}
+  <img class="wide" src="{{ url_for('analysis_figure', analysis_id=analysis.id, name=analysis.figure_path) }}" alt="Analysis figure">
+  {% endif %}
+</section>
+<section class="card">
+  <h2>Clinician decision</h2>
+  {% if analysis.clinician_decision %}
+  <p>Decision: <strong>{{ analysis.clinician_decision|capitalize }}</strong>
+     — recorded by {{ analysis.decider_name }} on {{ analysis.decided_at }}.</p>
+  {% if analysis.clinician_note %}<p>Note: {{ analysis.clinician_note }}</p>{% endif %}
+  {% elif user.role in ('admin', 'doctor') %}
+  <form method="post" action="{{ url_for('analysis_decide', analysis_id=analysis.id) }}">
+    <p>
+      <label><input type="radio" name="decision" value="agree" required> Agree with the model assessment</label><br>
+      <label><input type="radio" name="decision" value="disagree"> Disagree with the model assessment</label>
+    </p>
+    <p>
+      <label for="decision-note">Note (optional)</label>
+      <input id="decision-note" type="text" name="note">
+    </p>
+    <p><button class="btn" type="submit">Record decision</button></p>
+  </form>
+  {% else %}
+  <p>No decision has been recorded yet. Decisions are recorded by a doctor or the admin.</p>
+  {% endif %}
+</section>
+<p><a href="{{ url_for('analyses') }}">Back to analysis records</a></p>
+{% endblock %}

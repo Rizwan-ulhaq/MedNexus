@@ -7,7 +7,7 @@
   <table class="report-meta">
     <tbody>
       <tr><th>Generated</th><td>{{ generated_at }}</td></tr>
-      <tr><th>Clinician</th><td>{{ user.display_name }} ({{ user.role }})</td></tr>
+      <tr><th>Clinician</th><td>{{ clinician if clinician else user.display_name ~ ' (' ~ user.role ~ ')' }}</td></tr>
       <tr><th>Modality</th><td>{{ modality }}</td></tr>
       {% if detail %}<tr><th>Reference</th><td>{{ detail }}</td></tr>{% endif %}
     </tbody>

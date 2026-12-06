@@ -28,6 +28,13 @@
   <p class="verdict">Model assessment: <strong>{{ upload_result.predicted_class }}</strong>
      &nbsp;·&nbsp; Confidence: <strong>{{ '%.1f'|format(upload_result.confidence * 100) }}%</strong></p>
   <p>Uncertainty (predictive entropy): {{ '%.3f'|format(upload_result.uncertainty_entropy) }}.</p>
+  {% if upload_result.calibrated %}
+  <p>Calibrated confidence: <strong>{{ '%.1f'|format(upload_result.calibrated.confidence * 100) }}%</strong>
+     (temperature scaling fitted on validation data).</p>
+  {% if upload_result.calibrated.prediction_set_90 %}
+  <p>Prediction set (90% coverage): {{ upload_result.calibrated.prediction_set_90|join(', ') }}.</p>
+  {% endif %}
+  {% endif %}
   <div class="imgrow">
     <figure><img src="{{ upload_result.input_image }}" alt="Uploaded image">
       <figcaption>Uploaded image</figcaption></figure>
@@ -46,6 +53,11 @@
   <p><a class="btn" href="{{ url_for('imaging_upload_report') }}">Generate report</a></p>
   {% endif %}
 </section>
+{% if upload_result %}
+{% set save_modality = task %}
+{% set save_source = 'upload' %}
+{% include '_save_analysis.html' %}
+{% endif %}
 {% if result is none %}
 <section class="card">
   <p>The trained imaging model artifacts for this task are not available yet. Train the models first, then return to this page.</p>
@@ -57,6 +69,13 @@
      &nbsp;·&nbsp; Recorded category: {{ result.true_class }}</p>
   <p>Held-out example {{ result.index + 1 }} of {{ result.n_test }}.
      Uncertainty (predictive entropy): {{ '%.3f'|format(result.uncertainty_entropy) }}.</p>
+  {% if result.calibrated %}
+  <p>Calibrated confidence: <strong>{{ '%.1f'|format(result.calibrated.confidence * 100) }}%</strong>
+     (temperature scaling fitted on validation data).</p>
+  {% if result.calibrated.prediction_set_90 %}
+  <p>Prediction set (90% coverage): {{ result.calibrated.prediction_set_90|join(', ') }}.</p>
+  {% endif %}
+  {% endif %}
   <div class="imgrow">
     <figure><img src="{{ url_for('static', filename=result.input_image) }}" alt="Input image">
       <figcaption>Input</figcaption></figure>
@@ -78,5 +97,8 @@
     </tbody>
   </table>
 </section>
+{% set save_modality = task %}
+{% set save_source = 'example' %}
+{% include '_save_analysis.html' %}
 {% endif %}
 {% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Analysis Records — MedNexus{% endblock %}
+{% block content %}
+<h1>Analysis records</h1>
+<section class="card">
+  <h2>Clinician agreement</h2>
+  {% if stats %}
+  <table>
+    <thead><tr><th>Modality</th><th>Saved</th><th>Decided</th><th>Agreed</th><th>Agreement</th></tr></thead>
+    <tbody>
+    {% for s in stats %}
+      <tr><td>{{ s.label }}</td><td>{{ s.total }}</td><td>{{ s.decided }}</td>
+          <td>{{ s.agreed }}</td>
+          <td>{{ '%.1f'|format(s.agreement_pct) ~ '%' if s.agreement_pct is not none else '—' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>No analyses have been saved yet, so there are no agreement figures to report.</p>
+  {% endif %}
+</section>
+<section class="card">
+  <h2>Saved analyses</h2>
+  <table>
+    <thead><tr><th>When</th><th>Patient</th><th>Modality</th><th>Assessment</th>
+               <th>Confidence</th><th>Saved by</th><th>Decision</th><th></th></tr></thead>
+    <tbody>
+    {% for a in analyses %}
+      <tr>
+        <td>{{ a.created_at }}</td>
+        <td>{{ a.patient_name or '—' }}</td>
+        <td>{{ modality_labels.get(a.modality, a.modality) }}</td>
+        <td>{{ a.predicted_class }}</td>
+        <td>{{ '%.1f'|format(a.confidence * 100) }}%</td>
+        <td>{{ a.creator_name }}</td>
+        <td>{{ a.clinician_decision|capitalize if a.clinician_decision else 'Pending' }}</td>
+        <td><a href="{{ url_for('analysis_detail', analysis_id=a.id) }}">Open</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8">No analyses saved yet. Open an analysis page and choose “Save to patient record”.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

@@ -220,7 +220,10 @@ def test_reports_refused_for_patient(env):
         assert b"does not have access" in resp.data, path
     resp = client.get("/dashboard")
     assert resp.status_code == 200
-    assert b"Reports" not in resp.data
+    # The staff Reports section must not appear. (The patient nav does
+    # carry the patient's own "My Reports" link — a separate feature —
+    # so the check targets the staff section's wording and links.)
+    assert b"Formatted reports for the stored ECG record" not in resp.data
     assert b"/analysis/ecg/report" not in resp.data
     assert b"/analysis/imaging/report" not in resp.data
 

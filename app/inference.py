@@ -20,6 +20,84 @@ from mednexus.config import artifacts_dir, default_data_dir  # noqa: E402
 
 _CACHE: dict = {}
 
+# Truthful model identifiers, defined once here: the artifact file that
+# produced a result and the architecture version string for the modality.
+# Imaging checkpoints record their architecture in an ``arch`` field;
+# when present it takes precedence over the default descriptor below.
+MODEL_LABELS = {
+    "ecg": ("ecg_fusion.pt", "cross-attention fusion v1"),
+    "xray": ("imaging_xray_hybrid.pt", "hybrid CNN-Transformer v1"),
+    "ct": ("imaging_ct_hybrid.pt", "hybrid CNN-Transformer v1"),
+    "mri": ("imaging_mri_hybrid.pt", "hybrid CNN-Transformer v1"),
+    "mra": ("imaging_mra_hybrid.pt", "hybrid CNN-Transformer v1"),
+}
+
+_ARCH_LABELS = {
+    "hybrid_cnn_transformer": "hybrid CNN-Transformer v1",
+    "resnet18": "ResNet-18 v1",
+}
+
+
+def model_label(modality: str, arch: str | None = None) -> str:
+    filename, descriptor = MODEL_LABELS.get(modality, (modality, modality))
+    if arch and arch in _ARCH_LABELS:
+        descriptor = _ARCH_LABELS[arch]
+    return f"{filename} · {descriptor}"
+
+
+def calibration_data() -> dict | None:
+    """The fitted calibration runtime data (artifacts/calibration.json),
+    or None when no calibration has been run. Cached after first read."""
+    if "calibration" in _CACHE:
+        return _CACHE["calibration"]
+    import json
+
+    path = os.path.join(artifacts_dir(), "calibration.json")
+    data = None
+    if os.path.exists(path):
+        try:
+            with open(path) as f:
+                data = json.load(f)
+        except Exception:
+            data = None
+    _CACHE["calibration"] = data
+    return data
+
+
+def _calibration_block(modality: str, result: dict,
+                       classes: list[str]) -> dict | None:
+    """Calibrated confidence and conformal prediction set for a result.
+
+    Applies the modality's fitted temperature to the result's Monte
+    Carlo mean probabilities and derives the 90% conformal prediction
+    set. Returns None when no calibration data is available, in which
+    case the platform behaves exactly as before."""
+    data = calibration_data()
+    if not data or modality not in data:
+        return None
+    entry = data[modality]
+    temperature = entry.get("temperature")
+    if not temperature:
+        return None
+    from mednexus.calibration import prediction_set, temperature_scale
+
+    probs = np.array([result["probabilities"][name] for name in classes],
+                     dtype=np.float64)
+    calibrated = temperature_scale(probs[None, :], float(temperature))[0]
+    block = {
+        "temperature": float(temperature),
+        "confidence": float(calibrated[result["predicted_index"]]),
+        "probabilities": {name: float(calibrated[i])
+                          for i, name in enumerate(classes)},
+        "prediction_set_90": None,
+    }
+    cutoffs = entry.get("conformal_cutoffs", {})
+    if "0.90" in cutoffs:
+        members = prediction_set(calibrated, float(cutoffs["0.90"]))
+        if len(members) > 1:
+            block["prediction_set_90"] = [classes[i] for i in members]
+    return block
+
 
 def _generated_dir() -> str:
     path = os.path.join(os.path.dirname(__file__), "static", "generated")
@@ -97,6 +175,9 @@ def ecg_analysis() -> dict | None:
                         class_names=bundle["classes"])
     result["true_class"] = bundle["classes"][int(demo["label"])]
     result["record_id"] = int(demo["record_id"])
+    result["model_label"] = model_label("ecg")
+    result["calibrated"] = _calibration_block("ecg", result,
+                                              bundle["classes"])
 
     # SHAP factors from the tabular branch, against a reference sample of
     # held-out records standardised with the training statistics.
@@ -139,7 +220,8 @@ def _load_imaging_model(task: str):
     model.load_state_dict(ckpt["state_dict"])
     model.eval()
     bundle = {"model": model, "classes": ckpt["classes"],
-              "input_shape": ckpt["input_shape"]}
+              "input_shape": ckpt["input_shape"],
+              "label": model_label(task, ckpt.get("arch"))}
     _CACHE[key] = bundle
     return bundle
 
@@ -166,6 +248,9 @@ def imaging_analysis(task: str, index: int = 0) -> dict | None:
     result["true_class"] = bundle["classes"][int(labels[index])]
     result["index"] = index
     result["n_test"] = int(len(labels))
+    result["model_label"] = bundle["label"]
+    result["calibrated"] = _calibration_block(task, result,
+                                              bundle["classes"])
 
     slice_img = img[img.shape[0] // 2] if volume else img
     cam_tool = GradCAMPlusPlus(bundle["model"])
@@ -227,6 +312,9 @@ def imaging_upload_analysis(task: str, image_bytes: bytes, out_dir: str) -> dict
     tensor = torch.tensor(img[None, None], dtype=torch.float32)
     result = mc_predict(bundle["model"], (tensor,), n_samples=30,
                         class_names=bundle["classes"])
+    result["model_label"] = bundle["label"]
+    result["calibrated"] = _calibration_block(task, result,
+                                              bundle["classes"])
 
     cam_tool = GradCAMPlusPlus(bundle["model"])
     cam = cam_tool(tensor.clone().requires_grad_(True))

@@ -22,6 +22,26 @@ document.addEventListener("DOMContentLoaded", function () {
   }, 15000);
 });
 
+// Save-to-record forms: when a patient is chosen, the appointment picker
+// only offers that patient's own appointments.
+document.addEventListener("DOMContentLoaded", function () {
+  document.querySelectorAll("[data-save-form]").forEach(function (form) {
+    var patientSel = form.querySelector("[data-patient-select]");
+    var apptSel = form.querySelector("[data-appointment-select]");
+    if (!patientSel || !apptSel) { return; }
+    function filter() {
+      var pid = patientSel.value;
+      apptSel.querySelectorAll("option[data-patient]").forEach(function (opt) {
+        opt.hidden = pid !== "" && opt.getAttribute("data-patient") !== pid;
+      });
+      var selected = apptSel.selectedOptions[0];
+      if (selected && selected.hidden) { apptSel.value = ""; }
+    }
+    patientSel.addEventListener("change", filter);
+    filter();
+  });
+});
+
 // Show/hide password toggle on the sign-in form. The icon swap is driven by
 // the aria-pressed state in the stylesheet; this only flips the input type
 // and keeps the accessible label in sync.

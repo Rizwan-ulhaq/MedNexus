@@ -1,0 +1,28 @@
+<section class="card">
+  <h2>Save to a patient record</h2>
+  <p>Attach this assessment to a patient record. A clinician can then
+     record whether they agree with the model assessment.</p>
+  <form method="post" action="{{ url_for('save_analysis') }}" data-save-form>
+    <input type="hidden" name="modality" value="{{ save_modality }}">
+    <input type="hidden" name="source" value="{{ save_source }}">
+    <p>
+      <label for="save-patient-{{ save_modality }}-{{ save_source }}">Patient</label>
+      <select id="save-patient-{{ save_modality }}-{{ save_source }}" name="patient_id" data-patient-select required>
+        <option value="">Select a patient…</option>
+        {% for p in patients %}
+        <option value="{{ p.id }}">{{ p.name }} ({{ p.age }}, {{ p.sex }})</option>
+        {% endfor %}
+      </select>
+    </p>
+    <p>
+      <label for="save-appt-{{ save_modality }}-{{ save_source }}">Appointment (optional)</label>
+      <select id="save-appt-{{ save_modality }}-{{ save_source }}" name="appointment_id" data-appointment-select>
+        <option value="">No appointment</option>
+        {% for a in appointments %}
+        <option value="{{ a.id }}" data-patient="{{ a.patient_id }}">{{ a.scheduled_at }} — {{ a.patient_name }} with Dr {{ a.doctor_name }}</option>
+        {% endfor %}
+      </select>
+    </p>
+    <p><button class="btn" type="submit">Save to patient record</button></p>
+  </form>
+</section>
