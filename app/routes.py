@@ -287,6 +287,61 @@ def register_routes(app) -> None:
         flash("Patient record added.", "success")
         return redirect(url_for("patients"))
 
+    @app.route("/patients/<int:patient_id>/edit", methods=["GET", "POST"])
+    @role_required("admin")
+    def edit_patient(patient_id):
+        conn = connect(db_path)
+        try:
+            row = conn.execute("SELECT * FROM patients WHERE id = ?",
+                               (patient_id,)).fetchone()
+            if row is None:
+                flash("That patient record was not found.", "warning")
+                return redirect(url_for("patients"))
+            if request.method == "POST":
+                conn.execute(
+                    "UPDATE patients SET name = ?, age = ?, sex = ?,"
+                    " contact = ?, note = ? WHERE id = ?",
+                    (request.form["name"], int(request.form["age"]),
+                     request.form["sex"], request.form.get("contact", ""),
+                     request.form.get("note", ""), patient_id))
+                conn.commit()
+                flash("Patient record updated.", "success")
+                return redirect(url_for("patients"))
+        finally:
+            conn.close()
+        return render_template("edit_patient.html", patient=row)
+
+    @app.route("/patients/<int:patient_id>/delete", methods=["POST"])
+    @role_required("admin")
+    def delete_patient(patient_id):
+        conn = connect(db_path)
+        try:
+            row = conn.execute("SELECT * FROM patients WHERE id = ?",
+                               (patient_id,)).fetchone()
+            if row is None:
+                flash("That patient record was not found.", "warning")
+                return redirect(url_for("patients"))
+            # Saved analyses stay on record; they lose the patient link
+            # (and the link to the patient's appointments) and are shown
+            # without a name. The appointments themselves cannot outlive
+            # the patient record, so they are removed with it.
+            conn.execute(
+                "UPDATE analyses SET appointment_id = NULL"
+                " WHERE appointment_id IN"
+                " (SELECT id FROM appointments WHERE patient_id = ?)",
+                (patient_id,))
+            conn.execute("UPDATE analyses SET patient_id = NULL"
+                         " WHERE patient_id = ?", (patient_id,))
+            conn.execute("DELETE FROM appointments WHERE patient_id = ?",
+                         (patient_id,))
+            conn.execute("DELETE FROM patients WHERE id = ?",
+                         (patient_id,))
+            conn.commit()
+        finally:
+            conn.close()
+        flash("Patient record deleted.", "success")
+        return redirect(url_for("patients"))
+
     @app.route("/doctors")
     @login_required
     def doctors():
@@ -311,6 +366,54 @@ def register_routes(app) -> None:
         finally:
             conn.close()
         flash("Doctor record added.", "success")
+        return redirect(url_for("doctors"))
+
+    @app.route("/doctors/<int:doctor_id>/edit", methods=["GET", "POST"])
+    @role_required("admin")
+    def edit_doctor(doctor_id):
+        conn = connect(db_path)
+        try:
+            row = conn.execute("SELECT * FROM doctors WHERE id = ?",
+                               (doctor_id,)).fetchone()
+            if row is None:
+                flash("That doctor record was not found.", "warning")
+                return redirect(url_for("doctors"))
+            if request.method == "POST":
+                conn.execute(
+                    "UPDATE doctors SET name = ?, specialisation = ?,"
+                    " contact = ? WHERE id = ?",
+                    (request.form["name"], request.form["specialisation"],
+                     request.form.get("contact", ""), doctor_id))
+                conn.commit()
+                flash("Doctor record updated.", "success")
+                return redirect(url_for("doctors"))
+        finally:
+            conn.close()
+        return render_template("edit_doctor.html", doctor=row)
+
+    @app.route("/doctors/<int:doctor_id>/delete", methods=["POST"])
+    @role_required("admin")
+    def delete_doctor(doctor_id):
+        conn = connect(db_path)
+        try:
+            row = conn.execute("SELECT * FROM doctors WHERE id = ?",
+                               (doctor_id,)).fetchone()
+            if row is None:
+                flash("That doctor record was not found.", "warning")
+                return redirect(url_for("doctors"))
+            booked = conn.execute(
+                "SELECT COUNT(*) AS n FROM appointments"
+                " WHERE doctor_id = ?", (doctor_id,)).fetchone()["n"]
+            if booked:
+                flash("This doctor has appointments on record and cannot"
+                      " be deleted. Remove those appointments first.",
+                      "danger")
+                return redirect(url_for("doctors"))
+            conn.execute("DELETE FROM doctors WHERE id = ?", (doctor_id,))
+            conn.commit()
+        finally:
+            conn.close()
+        flash("Doctor record deleted.", "success")
         return redirect(url_for("doctors"))
 
     @app.route("/appointments")
@@ -347,6 +450,59 @@ def register_routes(app) -> None:
         finally:
             conn.close()
         flash("Appointment scheduled.", "success")
+        return redirect(url_for("appointments"))
+
+    @app.route("/appointments/<int:appointment_id>/edit",
+               methods=["GET", "POST"])
+    @role_required("admin")
+    def edit_appointment(appointment_id):
+        conn = connect(db_path)
+        try:
+            row = conn.execute("SELECT * FROM appointments WHERE id = ?",
+                               (appointment_id,)).fetchone()
+            if row is None:
+                flash("That appointment was not found.", "warning")
+                return redirect(url_for("appointments"))
+            if request.method == "POST":
+                conn.execute(
+                    "UPDATE appointments SET patient_id = ?,"
+                    " doctor_id = ?, scheduled_at = ?, status = ?,"
+                    " reason = ? WHERE id = ?",
+                    (int(request.form["patient_id"]),
+                     int(request.form["doctor_id"]),
+                     request.form["scheduled_at"], request.form["status"],
+                     request.form.get("reason", ""), appointment_id))
+                conn.commit()
+                flash("Appointment updated.", "success")
+                return redirect(url_for("appointments"))
+            patient_rows = conn.execute(
+                "SELECT * FROM patients ORDER BY name").fetchall()
+            doctor_rows = conn.execute(
+                "SELECT * FROM doctors ORDER BY name").fetchall()
+        finally:
+            conn.close()
+        return render_template("edit_appointment.html", appointment=row,
+                               patients=patient_rows, doctors=doctor_rows)
+
+    @app.route("/appointments/<int:appointment_id>/delete",
+               methods=["POST"])
+    @role_required("admin")
+    def delete_appointment(appointment_id):
+        conn = connect(db_path)
+        try:
+            row = conn.execute("SELECT * FROM appointments WHERE id = ?",
+                               (appointment_id,)).fetchone()
+            if row is None:
+                flash("That appointment was not found.", "warning")
+                return redirect(url_for("appointments"))
+            conn.execute("UPDATE analyses SET appointment_id = NULL"
+                         " WHERE appointment_id = ?", (appointment_id,))
+            conn.execute("DELETE FROM appointments WHERE id = ?",
+                         (appointment_id,))
+            conn.commit()
+        finally:
+            conn.close()
+        flash("Appointment deleted.", "success")
         return redirect(url_for("appointments"))
 
     @app.route("/book", methods=["GET", "POST"])
@@ -882,6 +1038,24 @@ def register_routes(app) -> None:
         flash("Decision recorded.", "success")
         return redirect(url_for("analysis_detail",
                                 analysis_id=analysis_id))
+
+    @app.route("/analyses/<int:analysis_id>/delete", methods=["POST"])
+    @role_required("admin")
+    def delete_analysis(analysis_id):
+        conn = connect(db_path)
+        try:
+            row = conn.execute("SELECT id FROM analyses WHERE id = ?",
+                               (analysis_id,)).fetchone()
+            if row is None:
+                flash("That analysis record was not found.", "warning")
+                return redirect(url_for("analyses"))
+            conn.execute("DELETE FROM analyses WHERE id = ?",
+                         (analysis_id,))
+            conn.commit()
+        finally:
+            conn.close()
+        flash("Analysis record deleted.", "success")
+        return redirect(url_for("analyses"))
 
     @app.route("/analyses/<int:analysis_id>/figure/<name>")
     @login_required

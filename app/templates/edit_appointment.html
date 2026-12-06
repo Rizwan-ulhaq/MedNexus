@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Edit Appointment — MedNexus{% endblock %}
+{% block content %}
+<h1>Edit appointment</h1>
+<section class="card">
+  <form method="post" action="{{ url_for('edit_appointment', appointment_id=appointment.id) }}" class="form">
+    <label>Patient
+      <select name="patient_id">
+        {% for p in patients %}<option value="{{ p.id }}"{% if p.id == appointment.patient_id %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Doctor
+      <select name="doctor_id">
+        {% for d in doctors %}<option value="{{ d.id }}"{% if d.id == appointment.doctor_id %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>When <input type="text" name="scheduled_at" value="{{ appointment.scheduled_at }}" placeholder="2026-01-15 09:00" required></label>
+    <label>Status
+      <select name="status">
+        {% for s in ('scheduled', 'cancelled', 'completed') %}
+        <option value="{{ s }}"{% if appointment.status == s %} selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+        {% if appointment.status not in ('scheduled', 'cancelled', 'completed') %}
+        <option value="{{ appointment.status }}" selected>{{ appointment.status }}</option>
+        {% endif %}
+      </select>
+    </label>
+    <label>Reason <input type="text" name="reason" value="{{ appointment.reason or '' }}"></label>
+    <p>
+      <button type="submit" class="btn">Save changes</button>
+      <a href="{{ url_for('appointments') }}">Cancel</a>
+    </p>
+  </form>
+</section>
+{% endblock %}

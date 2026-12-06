@@ -8,42 +8,53 @@
 </head>
 <body>
   <header class="topbar">
+    {% if user %}
+    <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="sidebar">
+      <span></span><span></span><span></span>
+    </button>
+    {% endif %}
     <div class="brand">MedNexus</div>
     {% if user %}
-    <nav class="nav">
-      {% if user.role == 'patient' %}
-      <a href="{{ url_for('dashboard') }}">Home</a>
-      <a href="{{ url_for('doctors') }}">Doctors</a>
-      <a href="{{ url_for('my_appointments') }}">My Appointments</a>
-      <a href="{{ url_for('my_reports') }}">My Reports</a>
-      <a href="{{ url_for('chat') }}">Chat{% if unread_messages %} <span class="badge">{{ unread_messages }}</span>{% endif %}</a>
-      {% else %}
-      <a href="{{ url_for('dashboard') }}">Dashboard</a>
-      <a href="{{ url_for('patients') }}">Patients</a>
-      <a href="{{ url_for('doctors') }}">Doctors</a>
-      <a href="{{ url_for('appointments') }}">Appointments</a>
-      <a href="{{ url_for('analyses') }}">Analysis Records</a>
-      <a href="{{ url_for('chat') }}">Chat{% if unread_messages %} <span class="badge">{{ unread_messages }}</span>{% endif %}</a>
-      {% if user.role in ('admin', 'doctor') %}
-      <a href="{{ url_for('ecg_analysis') }}">ECG Analysis</a>
-      <a href="{{ url_for('imaging_analysis') }}">Imaging Analysis</a>
-      {% endif %}
-      {% endif %}
-    </nav>
     <div class="userbox">
       <span>{{ user.display_name }} ({{ user.role }})</span>
       <a href="{{ url_for('logout') }}">Sign out</a>
     </div>
     {% endif %}
   </header>
-  <main class="container">
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for category, message in messages %}
-      <div class="flash flash-{{ category }}">{{ message }}</div>
-      {% endfor %}
-    {% endwith %}
-    {% block content %}{% endblock %}
-  </main>
+  <div class="layout">
+    {% if user %}
+    <aside class="sidebar" id="sidebar">
+      <nav class="sidenav">
+        {% if user.role == 'patient' %}
+        <a href="{{ url_for('dashboard') }}"{% if request.endpoint == 'dashboard' %} class="active"{% endif %}>Home</a>
+        <a href="{{ url_for('doctors') }}"{% if request.endpoint == 'doctors' %} class="active"{% endif %}>Doctors</a>
+        <a href="{{ url_for('my_appointments') }}"{% if request.endpoint == 'my_appointments' %} class="active"{% endif %}>My Appointments</a>
+        <a href="{{ url_for('my_reports') }}"{% if request.endpoint == 'my_reports' %} class="active"{% endif %}>My Reports</a>
+        <a href="{{ url_for('chat') }}"{% if request.endpoint.startswith('chat') %} class="active"{% endif %}>Chat{% if unread_messages %} <span class="badge">{{ unread_messages }}</span>{% endif %}</a>
+        {% else %}
+        <a href="{{ url_for('dashboard') }}"{% if request.endpoint == 'dashboard' %} class="active"{% endif %}>Dashboard</a>
+        <a href="{{ url_for('patients') }}"{% if request.endpoint == 'patients' %} class="active"{% endif %}>Patients</a>
+        <a href="{{ url_for('doctors') }}"{% if request.endpoint == 'doctors' %} class="active"{% endif %}>Doctors</a>
+        <a href="{{ url_for('appointments') }}"{% if request.endpoint == 'appointments' %} class="active"{% endif %}>Appointments</a>
+        <a href="{{ url_for('analyses') }}"{% if request.endpoint == 'analyses' %} class="active"{% endif %}>Analysis Records</a>
+        <a href="{{ url_for('chat') }}"{% if request.endpoint.startswith('chat') %} class="active"{% endif %}>Chat{% if unread_messages %} <span class="badge">{{ unread_messages }}</span>{% endif %}</a>
+        {% if user.role in ('admin', 'doctor') %}
+        <a href="{{ url_for('ecg_analysis') }}"{% if request.endpoint == 'ecg_analysis' %} class="active"{% endif %}>ECG Analysis</a>
+        <a href="{{ url_for('imaging_analysis') }}"{% if request.endpoint == 'imaging_analysis' %} class="active"{% endif %}>Imaging Analysis</a>
+        {% endif %}
+        {% endif %}
+      </nav>
+    </aside>
+    {% endif %}
+    <main class="container">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+        <div class="flash flash-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
   <footer class="footer">MedNexus — clinical decision support. Model outputs support clinician judgement; they do not replace it.</footer>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>

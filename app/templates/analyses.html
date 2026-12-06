@@ -34,7 +34,11 @@
         <td>{{ '%.1f'|format(a.confidence * 100) }}%</td>
         <td>{{ a.creator_name }}</td>
         <td>{{ a.clinician_decision|capitalize if a.clinician_decision else 'Pending' }}</td>
-        <td><a href="{{ url_for('analysis_detail', analysis_id=a.id) }}">Open</a></td>
+        <td><span class="row-actions"><a href="{{ url_for('analysis_detail', analysis_id=a.id) }}">Open</a>
+        {% if user.role == 'admin' %}
+        <form method="post" action="{{ url_for('delete_analysis', analysis_id=a.id) }}" class="inline-form" data-confirm="Delete this analysis record? This cannot be undone."><button type="submit" class="icon-btn danger" title="Delete" aria-label="Delete analysis record"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button></form>
+        {% endif %}
+        </span></td>
       </tr>
     {% else %}
       <tr><td colspan="8">No analyses saved yet. Open an analysis page and choose “Save to patient record”.</td></tr>

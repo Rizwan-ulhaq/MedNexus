@@ -63,5 +63,14 @@
   <p>No decision has been recorded yet. Decisions are recorded by a doctor or the admin.</p>
   {% endif %}
 </section>
+{% if user.role == 'admin' %}
+<section class="card">
+  <h2>Delete this record</h2>
+  <p>Deleting removes this saved analysis permanently, including any clinician decision recorded on it.</p>
+  <form method="post" action="{{ url_for('delete_analysis', analysis_id=analysis.id) }}" data-confirm="Delete this analysis record? This cannot be undone.">
+    <button type="submit" class="btn danger">Delete record</button>
+  </form>
+</section>
+{% endif %}
 <p><a href="{{ url_for('analyses') }}">Back to analysis records</a></p>
 {% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Edit Doctor — MedNexus{% endblock %}
+{% block content %}
+<h1>Edit doctor</h1>
+<section class="card">
+  <form method="post" action="{{ url_for('edit_doctor', doctor_id=doctor.id) }}" class="form">
+    <label>Name <input type="text" name="name" value="{{ doctor.name }}" required></label>
+    <label>Specialisation <input type="text" name="specialisation" value="{{ doctor.specialisation }}" required></label>
+    <label>Contact <input type="text" name="contact" value="{{ doctor.contact or '' }}"></label>
+    <p>
+      <button type="submit" class="btn">Save changes</button>
+      <a href="{{ url_for('doctors') }}">Cancel</a>
+    </p>
+  </form>
+</section>
+{% endblock %}

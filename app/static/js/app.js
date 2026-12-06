@@ -59,3 +59,28 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   });
 });
+
+// Sidebar toggle: the button only appears on narrow screens, where the
+// sidebar starts hidden; on wide screens the sidebar is always visible
+// and this stays inert.
+document.addEventListener("DOMContentLoaded", function () {
+  var btn = document.getElementById("sidebarToggle");
+  var bar = document.getElementById("sidebar");
+  if (!btn || !bar) { return; }
+  btn.addEventListener("click", function () {
+    var open = bar.classList.toggle("open");
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+});
+
+// Destructive forms (record deletion) carry a data-confirm message; ask
+// before submitting so a stray click cannot remove a record.
+document.addEventListener("DOMContentLoaded", function () {
+  document.querySelectorAll("form[data-confirm]").forEach(function (form) {
+    form.addEventListener("submit", function (ev) {
+      if (!window.confirm(form.getAttribute("data-confirm"))) {
+        ev.preventDefault();
+      }
+    });
+  });
+});

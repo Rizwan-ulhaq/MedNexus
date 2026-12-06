@@ -2,19 +2,6 @@
 {% block title %}Patients — MedNexus{% endblock %}
 {% block content %}
 <h1>Patients</h1>
-<section class="card">
-  <table>
-    <thead><tr><th>ID</th><th>Name</th><th>Age</th><th>Sex</th><th>Contact</th><th>Note</th></tr></thead>
-    <tbody>
-    {% for p in patients %}
-      <tr><td>{{ p.id }}</td><td>{{ p.name }}</td><td>{{ p.age }}</td><td>{{ p.sex }}</td>
-          <td>{{ p.contact }}</td><td>{{ p.note }}</td></tr>
-    {% else %}
-      <tr><td colspan="6">No patients recorded.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-</section>
 {% if user.role in ('admin', 'reception') %}
 <section class="card">
   <h2>Add patient</h2>
@@ -30,4 +17,24 @@
   </form>
 </section>
 {% endif %}
+<section class="card">
+  <table>
+    <thead><tr><th>ID</th><th>Name</th><th>Age</th><th>Sex</th><th>Contact</th><th>Note</th>{% if user.role == 'admin' %}<th>Actions</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for p in patients %}
+      <tr><td>{{ p.id }}</td><td>{{ p.name }}</td><td>{{ p.age }}</td><td>{{ p.sex }}</td>
+          <td>{{ p.contact }}</td><td>{{ p.note }}</td>
+      {% if user.role == 'admin' %}
+          <td><span class="row-actions">
+            <a class="icon-btn" href="{{ url_for('edit_patient', patient_id=p.id) }}" title="Edit" aria-label="Edit patient"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></a>
+            <form method="post" action="{{ url_for('delete_patient', patient_id=p.id) }}" class="inline-form" data-confirm="Delete this patient record? Their appointments will also be removed. Saved analyses stay on record without the patient name."><button type="submit" class="icon-btn danger" title="Delete" aria-label="Delete patient"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button></form>
+          </span></td>
+      {% endif %}
+      </tr>
+    {% else %}
+      <tr><td colspan="{{ 7 if user.role == 'admin' else 6 }}">No patients recorded.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
 {% endblock %}

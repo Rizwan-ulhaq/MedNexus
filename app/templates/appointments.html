@@ -4,13 +4,20 @@
 <h1>Appointments</h1>
 <section class="card">
   <table>
-    <thead><tr><th>When</th><th>Patient</th><th>Doctor</th><th>Status</th><th>Reason</th></tr></thead>
+    <thead><tr><th>When</th><th>Patient</th><th>Doctor</th><th>Status</th><th>Reason</th>{% if user.role == 'admin' %}<th>Actions</th>{% endif %}</tr></thead>
     <tbody>
     {% for a in appointments %}
       <tr><td>{{ a.scheduled_at }}</td><td>{{ a.patient_name }}</td><td>{{ a.doctor_name }}</td>
-          <td>{{ a.status }}</td><td>{{ a.reason }}</td></tr>
+          <td>{{ a.status }}</td><td>{{ a.reason }}</td>
+      {% if user.role == 'admin' %}
+          <td><span class="row-actions">
+            <a class="icon-btn" href="{{ url_for('edit_appointment', appointment_id=a.id) }}" title="Edit" aria-label="Edit appointment"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></a>
+            <form method="post" action="{{ url_for('delete_appointment', appointment_id=a.id) }}" class="inline-form" data-confirm="Delete this appointment?"><button type="submit" class="icon-btn danger" title="Delete" aria-label="Delete appointment"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button></form>
+          </span></td>
+      {% endif %}
+      </tr>
     {% else %}
-      <tr><td colspan="5">No appointments recorded.</td></tr>
+      <tr><td colspan="{{ 6 if user.role == 'admin' else 5 }}">No appointments recorded.</td></tr>
     {% endfor %}
     </tbody>
   </table>

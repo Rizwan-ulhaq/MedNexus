@@ -35,12 +35,19 @@
 {% endif %}
 <section class="card">
   <table>
-    <thead><tr><th>ID</th><th>Name</th><th>Specialisation</th><th>Contact</th></tr></thead>
+    <thead><tr><th>ID</th><th>Name</th><th>Specialisation</th><th>Contact</th>{% if user.role == 'admin' %}<th>Actions</th>{% endif %}</tr></thead>
     <tbody>
     {% for d in doctors %}
-      <tr><td>{{ d.id }}</td><td>{{ d.name }}</td><td>{{ d.specialisation }}</td><td>{{ d.contact }}</td></tr>
+      <tr><td>{{ d.id }}</td><td>{{ d.name }}</td><td>{{ d.specialisation }}</td><td>{{ d.contact }}</td>
+      {% if user.role == 'admin' %}
+          <td><span class="row-actions">
+            <a class="icon-btn" href="{{ url_for('edit_doctor', doctor_id=d.id) }}" title="Edit" aria-label="Edit doctor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></a>
+            <form method="post" action="{{ url_for('delete_doctor', doctor_id=d.id) }}" class="inline-form" data-confirm="Delete this doctor record?"><button type="submit" class="icon-btn danger" title="Delete" aria-label="Delete doctor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button></form>
+          </span></td>
+      {% endif %}
+      </tr>
     {% else %}
-      <tr><td colspan="4">No doctors recorded.</td></tr>
+      <tr><td colspan="{{ 5 if user.role == 'admin' else 4 }}">No doctors recorded.</td></tr>
     {% endfor %}
     </tbody>
   </table>

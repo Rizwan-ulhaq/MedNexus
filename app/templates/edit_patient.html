@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Edit Patient — MedNexus{% endblock %}
+{% block content %}
+<h1>Edit patient</h1>
+<section class="card">
+  <form method="post" action="{{ url_for('edit_patient', patient_id=patient.id) }}" class="form">
+    <label>Name <input type="text" name="name" value="{{ patient.name }}" required></label>
+    <label>Age <input type="number" name="age" min="0" max="120" value="{{ patient.age }}" required></label>
+    <label>Sex
+      <select name="sex">
+        <option value="M"{% if patient.sex == 'M' %} selected{% endif %}>M</option>
+        <option value="F"{% if patient.sex == 'F' %} selected{% endif %}>F</option>
+      </select>
+    </label>
+    <label>Contact <input type="text" name="contact" value="{{ patient.contact or '' }}"></label>
+    <label>Note <input type="text" name="note" value="{{ patient.note or '' }}"></label>
+    <p>
+      <button type="submit" class="btn">Save changes</button>
+      <a href="{{ url_for('patients') }}">Cancel</a>
+    </p>
+  </form>
+</section>
+{% endblock %}
